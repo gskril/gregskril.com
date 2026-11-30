@@ -6,7 +6,17 @@
   them with the files CLI (`files a.webp a-md.webp a-sm.webp`), and add a line here with the
   id from the end of each link. `place` is optional.
 */
-export const PHOTOS = [
+export interface Photo {
+  w: number
+  h: number
+  place?: string
+  alt: string
+  full: string
+  md: string
+  sm: string
+}
+
+export const PHOTOS: Photo[] = [
   {
     w: 1200,
     h: 1600,
@@ -99,9 +109,10 @@ export const PHOTOS = [
   },
 ]
 export const CDN = 'https://files.gregskril.com'
-export const photoUrl = (p, size = 'full') => `${CDN}/cdn/${p[size]}`
+export const photoUrl = (p: Photo, size: 'full' | 'md' | 'sm' = 'full') =>
+  `${CDN}/cdn/${p[size]}`
 
 /* thumbnails for the pile; the lightbox loads the full size */
-export const srcset = (p) =>
+export const srcset = (p: Photo) =>
   `${photoUrl(p, 'sm')} 480w, ${photoUrl(p, 'md')} 800w, ${photoUrl(p)} 1600w`
-export const label = (p) => `Open photo: ${p.alt}${p.place ? `, ${p.place}` : ''}`
+export const label = (p: Photo) => `Open photo: ${p.alt}${p.place ? `, ${p.place}` : ''}`

@@ -1,4 +1,5 @@
-import { defineCollection, z } from 'astro:content'
+import { defineCollection } from 'astro:content'
+import { z } from 'astro/zod'
 import { glob } from 'astro/loaders'
 import { WORKER_BASE } from './utils'
 
@@ -7,7 +8,7 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(),
     date: z.coerce.date(),
-    url: z.string().url(),
+    url: z.url(),
   }),
 })
 
@@ -74,11 +75,7 @@ const bakes = defineCollection({
   loader: async () => {
     const res = await fetch(`${WORKER_BASE}/api/export`)
     const json = (await res.json()) as { bakes: Bake[] }
-    const { bakes } = json
-    return bakes.map((bake) => ({
-      id: bake.id as string,
-      ...bake,
-    }))
+    return json.bakes
   },
   schema: bakeSchema,
 })

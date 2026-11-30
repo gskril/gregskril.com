@@ -1,20 +1,20 @@
 /* Erin's googly eyes: they watch your cursor (or glance at taps), look around and blink. */
 ;(() => {
   'use strict'
-  const $ = (s) => document.querySelector(s)
+  const $ = (s: string) => document.querySelector<HTMLElement>(s)
 
   const eyes = $('#eyes'),
-    pupils = $('#pupils'),
-    word = $('#a-word') || eyes
+    pupils = $('#pupils')
   if (!eyes || !pupils) return
+  const word = $('#a-word') || eyes
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)')
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
   let lastMove = 0,
     idleTimer = 0
-  const look = (dx, dy) => {
+  const look = (dx: number, dy: number) => {
     pupils.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`
   }
-  const lookAt = (cx, cy) => {
+  const lookAt = (cx: number, cy: number) => {
     const r = eyes.getBoundingClientRect()
     const vx = cx - (r.left + r.width / 2),
       vy = cy - (r.top + r.height * 0.6)
@@ -45,7 +45,7 @@
   word.addEventListener('pointerleave', () => eyes.classList.remove('surprised'))
   /* when nobody is moving a cursor, look around now and then */
   const idle = () => {
-    idleTimer = setTimeout(idle, 1800 + Math.random() * 2600)
+    idleTimer = window.setTimeout(idle, 1800 + Math.random() * 2600)
     if (reduce.matches || performance.now() - lastMove < 3500) return
     const a = Math.random() * Math.PI * 2,
       k = Math.random() < 0.3 ? 0 : 0.5 + Math.random() * 0.5

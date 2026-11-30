@@ -11,8 +11,8 @@ import sharp from 'sharp'
 import wawoff2 from 'wawoff2'
 
 import ART from './art'
-import { GREG, GREG_W, GREG_H } from './portrait.js'
-import { SCRIBBLE } from './scribble.js'
+import { GREG, GREG_W, GREG_H } from './portrait'
+import { SCRIBBLE } from './scribble'
 import { WORKER_BASE } from './utils'
 
 export const OG_W = 1200

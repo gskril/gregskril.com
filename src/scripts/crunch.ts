@@ -6,9 +6,20 @@
 */
 const FILES = [1, 2, 3, 4].map((n) => `/sfx/crunch-${n}.mp3`)
 
-let ctx = null
-let bytes = null // Promise<ArrayBuffer[]>, fetched before anyone clicks
-let clips = null // Promise<{ buf, start }[]>, decoded on the first bite
+interface Clip {
+  buf: AudioBuffer
+  start: number
+}
+
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext
+  }
+}
+
+let ctx: AudioContext | null = null
+let bytes: Promise<(ArrayBuffer | null)[]> | null = null // fetched before anyone clicks
+let clips: Promise<Clip[]> | null = null // decoded on the first bite
 let lastPick = -1
 
 function fetchAll() {
@@ -24,30 +35,30 @@ function fetchAll() {
 }
 
 // some clips open with a little silence; skip it so the crunch lands on the click
-function firstSound(buf) {
+function firstSound(buf: AudioBuffer) {
   const d = buf.getChannelData(0)
   for (let i = 0; i < d.length; i++)
     if (Math.abs(d[i]) > 0.05) return Math.max(0, i / buf.sampleRate - 0.005)
   return 0
 }
 
-function decodeAll(c) {
+function decodeAll(c: AudioContext) {
   clips ??= fetchAll().then((list) =>
     Promise.all(
       list.map((ab) =>
         ab
           ? c.decodeAudioData(ab.slice(0)).then(
-              (buf) => ({ buf, start: firstSound(buf) }),
+              (buf): Clip => ({ buf, start: firstSound(buf) }),
               () => null
             )
           : null
       )
-    ).then((all) => all.filter(Boolean))
+    ).then((all) => all.filter((clip): clip is Clip => clip !== null))
   )
   return clips
 }
 
-function audio() {
+function audio(): AudioContext | null {
   if (ctx) return ctx
   const AC = window.AudioContext || window.webkitAudioContext
   if (!AC) return null

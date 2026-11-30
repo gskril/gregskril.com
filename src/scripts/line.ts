@@ -9,22 +9,42 @@
   wandering runs between them borrow the shape of her hero line and dividers. The whole
   route is re-measured from the live layout on every resize, so it always fits the page.
 */
-import { GREG, GREG_W } from '../portrait.js'
-import { SCRIBBLE } from '../scribble.js'
+import { GREG, GREG_W } from '../portrait'
+import { SCRIBBLE } from '../scribble'
 
+type Pt = [number, number]
+type Seg = [Pt, Pt, Pt, Pt]
+/* a pen instruction: lift and move to a point, or change weight */
+type Ctrl = { lift: Pt } | { w: number }
+type Item = Seg | Ctrl
+type Box = { x: number; y: number; w: number; h: number }
+type Rect = Box & { r: number; b: number; cx: number; cy: number }
+type Asset = { segs: Seg[]; pts: Pt[]; x: number; y: number; w: number; h: number }
+type Via = (p: Pt) => Pt[]
+type Stroke = { el: SVGPathElement; a: number; b: number; len: number; shown: number }
+type Run = { w: number; d: string; a: number; b: number; at: Pt }
+type Table = { X: number[]; Y: number[]; S: number[]; M: number[] }
+type LineWindow = Window & {
+  __lineShowAll?: () => void
+}
 ;(() => {
   'use strict'
 
-  const $ = (s, el = document) => el.querySelector(s)
-  const page = $('#page')
-  const svg = $('#line')
-  const strokes = []
-  const tip = $('#tip')
+  const $ = <T extends Element = HTMLElement>(s: string, el: ParentNode = document) =>
+    el.querySelector<T>(s)
+  const win = window as LineWindow
+  const pageEl = $('#page')
+  const svgEl = $<SVGSVGElement>('#line')
+  const strokes: Stroke[] = []
+  const tipEl = $('#tip')
 
-  if (!svg || !page) return
+  if (!svgEl || !pageEl || !tipEl) return
+  const page = pageEl,
+    svg = svgEl,
+    tip = tipEl
 
   /* ---------- Erin's strokes, straight from the Good Bread source ---------- */
-  const RAW = {
+  const RAW: Record<string, string> = {
     under2:
       'M81.3929 4.85662C209.236 8.57393 337.38 1 465.321 1C496.044 1 526.647 2.14043 557.301 3.78533C569.123 4.41973 582.348 3.68178 594.016 5.82077C600.565 7.02126 580.645 6.78493 573.943 6.78493C535.427 6.78493 496.959 5.07087 458.46 5.07087C400.283 5.07087 342.639 8.75387 284.41 7.21344C231.199 5.80579 178.821 9.04271 125.731 10.6415C107.549 11.1891 89.4244 12.3356 71.2293 12.5699C63.4853 12.6695 40.4677 13.4245 48.1073 14.4982C81.114 19.1369 117.536 17.6974 150.759 18.7833C236.319 21.5797 321.777 22.2114 407.388 22.2114C481.095 22.2114 554.711 20.2831 628.445 20.2831C634.423 20.2831 655.259 19.2748 654.998 19.3189C626.668 24.0967 593.884 22.4043 565.304 23.0684C499.485 24.598 433.497 21.2407 367.751 23.4969C327.46 24.8796 287.432 27.8925 247.059 27.9963C205.261 28.1038 163.546 25.8301 121.793 24.5682C98.2648 23.8571 74.8678 23.107 51.4104 21.3544C38.2353 20.37 22.573 22.4702 9.86696 19.3189C7.80353 18.8072 -0.843286 18.3548 1.355 18.3548C9.55677 18.3548 41.2056 14.2142 44.8041 20.2831',
     under: SCRIBBLE,
@@ -35,21 +55,21 @@ import { SCRIBBLE } from '../scribble.js'
     div2: 'M0 77.1685C67.5213 48.4987 138.687 30.944 211.644 22.9084C280.655 15.3074 349.533 15.6425 418.113 27.196C467.048 35.4397 514.639 55.7306 564.852 55.7306C608.623 55.7306 651.048 40.622 692.962 30.1529C729.22 21.0966 764.7 14.1574 802 11.3763C832.763 9.08256 863.945 8.26219 894.774 9.74994C924.022 11.1613 952.944 15.9723 982.078 18.6208C1073.14 26.8995 1165.04 30.4829 1256.41 33.997C1334.16 36.9873 1410.56 32.7665 1487.35 20.395C1504.12 17.6921 1520.55 15.1374 1537.47 13.7418C1548.68 12.817 1559.92 12.0103 1571.1 10.7849C1574.47 10.4154 1573.54 10.5871 1575.47 9.3064',
   }
 
-  /* Erin's portrait of Greg lives in src/portrait.js */
+  /* Erin's portrait of Greg lives in src/portrait.ts */
 
   const num = /-?\d*\.?\d+(?:e-?\d+)?/gi
-  const parse = (d) => {
-    const n = d.match(num).map(Number)
-    const segs = []
-    let p = [n[0], n[1]]
+  const parse = (d: string): Seg[] => {
+    const n = d.match(num)!.map(Number)
+    const segs: Seg[] = []
+    let p: Pt = [n[0], n[1]]
     for (let i = 2; i + 5 < n.length; i += 6) {
-      const s = [p, [n[i], n[i + 1]], [n[i + 2], n[i + 3]], [n[i + 4], n[i + 5]]]
+      const s: Seg = [p, [n[i], n[i + 1]], [n[i + 2], n[i + 3]], [n[i + 4], n[i + 5]]]
       segs.push(s)
       p = s[3]
     }
     return segs
   }
-  const bez = (s, t) => {
+  const bez = (s: Seg, t: number): Pt => {
     const u = 1 - t,
       a = u * u * u,
       b = 3 * u * u * t,
@@ -60,14 +80,14 @@ import { SCRIBBLE } from '../scribble.js'
       a * s[0][1] + b * s[1][1] + c * s[2][1] + d * s[3][1],
     ]
   }
-  const polyline = (segs, per = 24) => {
-    const pts = [segs[0][0]]
+  const polyline = (segs: Seg[], per = 24) => {
+    const pts: Pt[] = [segs[0][0]]
     segs.forEach((s) => {
       for (let i = 1; i <= per; i++) pts.push(bez(s, i / per))
     })
     return pts
   }
-  const ASSET = {}
+  const ASSET: Record<string, Asset> = {}
   for (const k in RAW) {
     const segs = parse(RAW[k])
     const pts = polyline(segs)
@@ -86,22 +106,30 @@ import { SCRIBBLE } from '../scribble.js'
   const GREG_SEGS = GREG.map(parse)
 
   /* vector helpers */
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]]
-  const add = (a, b) => [a[0] + b[0], a[1] + b[1]]
-  const mul = (a, k) => [a[0] * k, a[1] * k]
-  const len = (a) => Math.hypot(a[0], a[1])
-  const unit = (a) => {
+  const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]]
+  const add = (a: Pt, b: Pt): Pt => [a[0] + b[0], a[1] + b[1]]
+  const mul = (a: Pt, k: number): Pt => [a[0] * k, a[1] * k]
+  const len = (a: Pt) => Math.hypot(a[0], a[1])
+  const unit = (a: Pt): Pt => {
     const l = len(a) || 1
     return [a[0] / l, a[1] / l]
   }
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
-  const rand = (seed) => () => {
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+  const rand = (seed: number) => () => {
     seed = (seed * 16807) % 2147483647
     return (seed - 1) / 2147483646
   }
 
   /* Place one of Erin's strokes inside a box (optionally flipped, tilted, reversed or trimmed). */
-  function fit(name, box, o = {}) {
+  type FitOpts = {
+    from?: number
+    to?: number
+    rot?: number
+    flipX?: boolean
+    flipY?: boolean
+    reverse?: boolean
+  }
+  function fit(name: string, box: Box, o: FitOpts = {}): Seg[] {
     const A = ASSET[name]
     let segs = A.segs.slice(o.from || 0, o.to === undefined ? undefined : o.to)
     const cx = box.x + box.w / 2,
@@ -109,7 +137,7 @@ import { SCRIBBLE } from '../scribble.js'
     const r = ((o.rot || 0) * Math.PI) / 180,
       cos = Math.cos(r),
       sin = Math.sin(r)
-    const map = ([px, py]) => {
+    const map = ([px, py]: Pt): Pt => {
       let u = (px - A.x) / A.w,
         v = (py - A.y) / A.h
       if (o.flipX) u = 1 - u
@@ -118,13 +146,14 @@ import { SCRIBBLE } from '../scribble.js'
         y = box.y + v * box.h - cy
       return [cx + x * cos - y * sin, cy + x * sin + y * cos]
     }
-    segs = segs.map((s) => s.map(map))
-    if (o.reverse) segs = segs.reverse().map((s) => [s[3], s[2], s[1], s[0]])
+    segs = segs.map((s) => s.map(map) as Seg)
+    if (o.reverse) segs = segs.reverse().map((s): Seg => [s[3], s[2], s[1], s[0]])
     return segs
   }
 
   /* Waypoints from A to B that wander the way one of Erin's long lines does. */
-  function along(name, A, B, o = {}) {
+  type AlongOpts = { n?: number; amp?: number; reverse?: boolean; flip?: boolean }
+  function along(name: string, A: Pt, B: Pt, o: AlongOpts = {}): Pt[] {
     const P = ASSET[name].pts
     const n = o.n || 9,
       amp = o.amp === undefined ? 1 : o.amp
@@ -133,12 +162,12 @@ import { SCRIBBLE } from '../scribble.js'
     const chord = sub(b, a),
       cl = len(chord),
       cu = unit(chord),
-      cn = [-cu[1], cu[0]]
+      cn: Pt = [-cu[1], cu[0]]
     const d = sub(B, A),
       dl = len(d),
       du = unit(d),
-      dn = [-du[1], du[0]]
-    const out = []
+      dn: Pt = [-du[1], du[0]]
+    const out: Pt[] = []
     for (let i = 1; i < n; i++) {
       let q = P[Math.round((i / n) * (P.length - 1))]
       if (o.reverse) q = P[Math.round((1 - i / n) * (P.length - 1))]
@@ -154,24 +183,23 @@ import { SCRIBBLE } from '../scribble.js'
 
   /* The pen: joins exact strokes with smooth, loose runs through waypoints, and can lift. */
   class Pen {
-    constructor() {
-      this.segs = []
-      this.p = null
-      this.t = [0, 1]
-    }
-    start(p, t) {
+    segs: Item[] = []
+    p: Pt = [0, 0]
+    t: Pt = [0, 1]
+    intro?: number
+    start(p: Pt, t: Pt) {
       this.p = p
       this.t = unit(t)
       this.segs.push({ lift: p })
       return this
     }
-    go(pts, endT) {
+    go(pts: Pt[], endT?: Pt) {
       const P = [this.p, ...pts],
         n = P.length - 1
       if (n < 1) return this
-      const h = []
+      const h: number[] = []
       for (let i = 0; i < n; i++) h[i] = Math.max(len(sub(P[i + 1], P[i])), 0.01)
-      const m = [this.t]
+      const m: Pt[] = [this.t]
       for (let i = 1; i < n; i++) {
         const a = mul(sub(P[i], P[i - 1]), h[i] / h[i - 1])
         const b = mul(sub(P[i + 1], P[i]), h[i - 1] / h[i])
@@ -192,7 +220,7 @@ import { SCRIBBLE } from '../scribble.js'
       return this
     }
     /* run into an exact stroke and draw it */
-    stroke(segs, via = []) {
+    stroke(segs: Seg[], via: Pt[] = []) {
       const s0 = segs[0]
       let t0 = sub(s0[1], s0[0])
       if (len(t0) < 0.01) t0 = sub(s0[2], s0[0])
@@ -201,17 +229,17 @@ import { SCRIBBLE } from '../scribble.js'
       return this
     }
     /* change the pen's weight (1 = the normal line) */
-    weight(w) {
+    weight(w: number) {
       this.segs.push({ w })
       return this
     }
     /* lift the pen and draw a stroke somewhere else */
-    lift(segs) {
+    lift(segs: Seg[]) {
       this.segs.push({ lift: segs[0][0] })
       this.mark(segs)
       return this
     }
-    mark(segs) {
+    mark(segs: Seg[]) {
       this.segs.push(...segs)
       const e = segs[segs.length - 1]
       this.p = e[3]
@@ -224,8 +252,8 @@ import { SCRIBBLE } from '../scribble.js'
   /* ---------- measuring the page ---------- */
   let ox = 0,
     oy = 0
-  const rect = (el) => {
-    if (typeof el === 'string') el = $(el)
+  const rect = (el: string | Element): Rect => {
+    if (typeof el === 'string') el = $(el)!
     const r = el.getBoundingClientRect()
     const x = r.left - ox,
       y = r.top - oy
@@ -240,8 +268,8 @@ import { SCRIBBLE } from '../scribble.js'
       cy: y + r.height / 2,
     }
   }
-  const baseline = (el) => {
-    if (typeof el === 'string') el = $(el)
+  const baseline = (el: string | Element) => {
+    if (typeof el === 'string') el = $(el)!
     const s = document.createElement('span')
     s.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
     el.appendChild(s)
@@ -257,14 +285,14 @@ import { SCRIBBLE } from '../scribble.js'
     const box = rect('#a-portrait'),
       k = box.w / GREG_W
     return GREG_SEGS.map((segs) =>
-      segs.map((s) => s.map(([x, y]) => [box.x + x * k, box.y + y * k]))
+      segs.map((s) => s.map(([x, y]): Pt => [box.x + x * k, box.y + y * k]) as Seg)
     )
   }
 
   /* 50 tally marks in groups of five, laid out to fit #a-tally */
   const TALLY = { groups: 10, gw: 40, gap: 22, mh: 34, row: 22 }
   function tallyLayout() {
-    const el = $('#a-tally')
+    const el = $('#a-tally')!
     const w = el.clientWidth
     const fits = clamp(
       Math.floor((w + TALLY.gap) / (TALLY.gw + TALLY.gap)),
@@ -282,18 +310,18 @@ import { SCRIBBLE } from '../scribble.js'
     const box = rect('#a-tally')
     const R = rand(60)
     const { gw, gap, mh, row } = TALLY
-    const groups = []
+    const groups: Seg[][][] = []
     for (let g = 0; g < TALLY.groups; g++) {
       const r = Math.floor(g / per),
         c = g % per
       const inRow = Math.min(per, TALLY.groups - r * per)
       const x0 = box.x + (box.w - (inRow * gw + (inRow - 1) * gap)) / 2 + c * (gw + gap)
       const y0 = box.y + 6 + r * (mh + row) + (R() - 0.5) * 4
-      const marks = []
+      const marks: Seg[][] = []
       for (let i = 0; i < 4; i++) {
         const x = x0 + 4 + i * 9.5 + (R() - 0.5) * 2.5
-        const top = [x + (R() - 0.3) * 2.5, y0 + (R() - 0.5) * 5]
-        const bot = [x + (R() - 0.5) * 3.5, y0 + mh + (R() - 0.5) * 5]
+        const top: Pt = [x + (R() - 0.3) * 2.5, y0 + (R() - 0.5) * 5]
+        const bot: Pt = [x + (R() - 0.5) * 3.5, y0 + mh + (R() - 0.5) * 5]
         const bow = (R() - 0.5) * 3
         marks.push([
           [
@@ -304,8 +332,8 @@ import { SCRIBBLE } from '../scribble.js'
           ],
         ])
       }
-      const a = [x0 - 3 + R() * 3, y0 + mh * (0.72 + R() * 0.1)],
-        b = [x0 + gw + 2 + R() * 4, y0 + mh * (0.22 + R() * 0.1)]
+      const a: Pt = [x0 - 3 + R() * 3, y0 + mh * (0.72 + R() * 0.1)],
+        b: Pt = [x0 + gw + 2 + R() * 4, y0 + mh * (0.22 + R() * 0.1)]
       const sag = 3 + R() * 3
       marks.push([
         [
@@ -321,8 +349,8 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* Scribble under "Hi, I'm Greg." */
-  function underGreg(pen, W, mobile) {
-    const el = $('#a-lead')
+  function underGreg(pen: Pen, W: number, mobile: boolean) {
+    const el = $('#a-lead')!
     const word = rect(el)
     const fs = parseFloat(getComputedStyle(el).fontSize)
     const wb = baseline(el)
@@ -351,7 +379,7 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* Draw the portrait: the pen runs into the hair, then lifts between the other strokes */
-  function drawPortrait(pen, via) {
+  function drawPortrait(pen: Pen, via: Via) {
     const parts = portrait()
     const s0 = parts[0][0]
     const from = pen.segs.length
@@ -367,7 +395,7 @@ import { SCRIBBLE } from '../scribble.js'
     for (let i = 1; i < parts.length; i++) pen.lift(parts[i])
   }
   /* leaving the neck, the pen eases back to its normal weight */
-  function leavePortrait(pen, pts) {
+  function leavePortrait(pen: Pen, pts: Pt[]) {
     const from = pen.segs.length
     pen.go(pts)
     ramp(pen, from, heavy, 1, (f) => clamp(f / 0.5, 0, 1))
@@ -375,8 +403,11 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* split a bezier at t */
-  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-  function split(s, t) {
+  const lerp = (a: Pt, b: Pt, t: number): Pt => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+  ]
+  function split(s: Seg, t: number): [Seg, Seg] {
     const a = lerp(s[0], s[1], t),
       b = lerp(s[1], s[2], t),
       c = lerp(s[2], s[3], t)
@@ -388,16 +419,22 @@ import { SCRIBBLE } from '../scribble.js'
       [m, e, c, s[3]],
     ]
   }
-  const segLen = (s) =>
+  const segLen = (s: Seg) =>
     (len(sub(s[1], s[0])) +
       len(sub(s[2], s[1])) +
       len(sub(s[3], s[2])) +
       len(sub(s[3], s[0]))) /
     2
   /* re-weight the strokes from `from` to the end, going from w0 to w1 along their length */
-  function ramp(pen, from, w0, w1, shape) {
+  function ramp(
+    pen: Pen,
+    from: number,
+    w0: number,
+    w1: number,
+    shape: (f: number) => number
+  ) {
     const src = pen.segs.splice(from)
-    const pieces = []
+    const pieces: Item[] = []
     src.forEach((s) => {
       if (!Array.isArray(s)) {
         pieces.push(s)
@@ -413,7 +450,7 @@ import { SCRIBBLE } from '../scribble.js'
     })
     const total = pieces.reduce((t, s) => t + (Array.isArray(s) ? segLen(s) : 0), 0) || 1
     let run = 0,
-      lastW = null
+      lastW: number | null = null
     pieces.forEach((s) => {
       if (!Array.isArray(s)) {
         pen.segs.push(s)
@@ -434,7 +471,7 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* Draw the tallies: the pen runs into the first mark, lifts between the rest */
-  function drawTally(pen, via) {
+  function drawTally(pen: Pen, via: Via) {
     const groups = tally()
     const first = groups[0][0]
     pen.stroke(first, via(first[0][0]))
@@ -446,7 +483,7 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* Wrap the contact links and tie a bow underneath */
-  function bow(pen, W, via) {
+  function bow(pen: Pen, W: number, via: (s: Pt, box: Box) => Pt[]) {
     const K = rect('#a-links')
     const w = Math.min(K.w * 1.42, W - 14),
       h = K.h * (w < K.w * 1.3 ? 3.4 : 3)
@@ -456,7 +493,7 @@ import { SCRIBBLE } from '../scribble.js'
     pen.stroke(wrap, via(wrap[0][0], box))
     const k = pen.p,
       s = clamp(K.w / 400, 0.6, 1.1)
-    const at = (pts) => pts.map(([x, y]) => [k[0] + x * s, k[1] + y * s])
+    const at = (pts: Pt[]) => pts.map(([x, y]): Pt => [k[0] + x * s, k[1] + y * s])
     pen.go(
       at([
         [54, -4],
@@ -489,7 +526,7 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* ---------- the route, desktop ---------- */
-  function routeDesktop(pen, W) {
+  function routeDesktop(pen: Pen, W: number) {
     const m = clamp(W * 0.045, 28, 84),
       pad = Math.max(0, (W - 1520) / 2)
     const xl = pad + m,
@@ -511,8 +548,8 @@ import { SCRIBBLE } from '../scribble.js'
       copy = rect('.bread-copy')
     const breadTop = Math.min(art.y, copy.y)
     const g1 = Math.max(pen.p[1] + 60, hello.b + (breadTop - hello.b) * 0.4)
-    const A1 = [xl + 40, g1 + 30],
-      B1 = [xr - 76, g1 - 16]
+    const A1: Pt = [xl + 40, g1 + 30],
+      B1: Pt = [xr - 76, g1 - 16]
     leavePortrait(pen, [
       [pen.p[0] + 4, pen.p[1] + 40],
       [Math.max(xl, pen.p[0] - P.w * 0.35), (pen.p[1] + g1) / 2 + 20],
@@ -540,8 +577,8 @@ import { SCRIBBLE } from '../scribble.js'
     const gx = (art.r + copy.x) / 2
     const title = rect('#things-title')
     const g2 = breadB + (title.y - breadB) * 0.45
-    const A2 = [gx - 30, g2 - 6],
-      B2 = [xl + 56, g2 + 24]
+    const A2: Pt = [gx - 30, g2 - 6],
+      B2: Pt = [xl + 56, g2 + 24]
     pen.go([
       [gx + 6, pb + 60],
       [gx - 8, (pb + breadB) / 2 + 30],
@@ -607,9 +644,9 @@ import { SCRIBBLE } from '../scribble.js'
     const hi = rect('#hi-title'),
       me = $('#a-me') ? rect('#a-me') : hi
     const g4 = pile.b + (me.y - pile.b) * 0.5
-    bow(pen, W, (s, box) => {
-      const A4 = [Math.min(xr - 40, pen.p[0] + 20), g4 - 4],
-        B4 = [Math.max(xl + 60, box.x - 150), g4 + 24]
+    bow(pen, W, (_s, box) => {
+      const A4: Pt = [Math.min(xr - 40, pen.p[0] + 20), g4 - 4],
+        B4: Pt = [Math.max(xl + 60, box.x - 150), g4 + 24]
       return [
         [Math.min(W - 30, pen.p[0] + 100), Math.max(pen.p[1] + 26, pile.b - 30)],
         [Math.min(W - 24, pen.p[0] + 110), (pen.p[1] + g4) / 2 + 10],
@@ -624,9 +661,9 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* ---------- the route, phones: a meander that crosses between sections ---------- */
-  function routeMobile(pen, W) {
+  function routeMobile(pen: Pen, W: number) {
     const e = 10
-    const X = (s, d = 0) => (s > 0 ? W - e - d : e + d)
+    const X = (s: number, d = 0) => (s > 0 ? W - e - d : e + d)
     const { wb, fs } = underGreg(pen, W, true)
 
     /* the pen leaves the underline on the left; come down the left edge and draw the portrait */
@@ -645,9 +682,9 @@ import { SCRIBBLE } from '../scribble.js'
     /* crossings between sections, alternating sides */
     let side = 1,
       prevY = pen.p[1]
-    const cross = (gy, i) => {
-      const A = [X(side, 22), gy - 12],
-        B = [X(-side, 22), gy + 12]
+    const cross = (gy: number, i: number) => {
+      const A: Pt = [X(side, 22), gy - 12],
+        B: Pt = [X(-side, 22), gy + 12]
       const run = Math.max(40, gy - prevY)
       pen.go([
         [X(side, i % 2 ? 3 : -2), prevY + Math.min(70, run * 0.3)],
@@ -705,7 +742,7 @@ import { SCRIBBLE } from '../scribble.js'
     const me = $('#a-me') ? rect('#a-me') : hi
     cross((pile.b + me.y) / 2, 1)
 
-    bow(pen, W, (s, box) => [
+    bow(pen, W, (_s, box) => [
       [X(side, 2), prevY + 60],
       [X(side, -2), hi.b + 30],
       [
@@ -717,24 +754,24 @@ import { SCRIBBLE } from '../scribble.js'
 
   /* The line may run close to the sides of the screen, but never off them. A bezier stays
      inside its control points, so pulling every point in from the edges is enough. */
-  function keepOnScreen(pen, W) {
+  function keepOnScreen(pen: Pen, W: number) {
     const m = 4,
       lo = m,
       hi = W - m
-    const fix = (q) => {
+    const fix = (q: Pt) => {
       if (q[0] < lo) q[0] = lo
       else if (q[0] > hi) q[0] = hi
     }
     for (const s of pen.segs) {
       if (Array.isArray(s)) s.forEach(fix)
-      else if (s.lift) fix(s.lift)
+      else if ('lift' in s) fix(s.lift)
     }
   }
 
   /* ---------- build ---------- */
   const mobileMQ = window.matchMedia('(max-width: 819px)')
   const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let table = null // arc-length table: x, y, s (length so far), m (lowest point reached so far)
+  let table: Table | null = null // arc-length table: x, y, s (length so far), m (lowest point reached so far)
   let total = 0,
     introLen = 0,
     heavy = 1.6
@@ -748,8 +785,8 @@ import { SCRIBBLE } from '../scribble.js'
     const W = page.clientWidth,
       H = page.scrollHeight
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
-    svg.setAttribute('width', W)
-    svg.setAttribute('height', H)
+    svg.setAttribute('width', String(W))
+    svg.setAttribute('height', String(H))
 
     const P = rect('#a-portrait')
     heavy = clamp(P.w * 0.0105, 2.4, 3.6) / (mobileMQ.matches ? 1.75 : 2)
@@ -761,37 +798,38 @@ import { SCRIBBLE } from '../scribble.js'
       console.error(err)
       return false
     }
-    const f = (v) => Math.round(v * 10) / 10
+    const f = (v: number) => Math.round(v * 10) / 10
     /* every unbroken stroke gets its own <path> (browsers restart dashes at each subpath) */
-    const runs = []
+    const runs: Run[] = []
     let weight = 1,
-      run = null
-    const X = [],
-      Y = [],
-      S = [],
-      M = []
+      run: Run | null = null
+    const X: number[] = [],
+      Y: number[] = [],
+      S: number[] = [],
+      M: number[] = []
     const mainW = mobileMQ.matches ? 1.75 : 2
     introLen = 0
-    const startRun = (p) => {
-      run = {
+    const startRun = (p: Pt) => {
+      const r: Run = {
         w: weight * mainW,
         d: `M${f(p[0])} ${f(p[1])}`,
         a: S.length ? S[S.length - 1] : 0,
         b: 0,
         at: p,
       }
-      runs.push(run)
+      runs.push(r)
+      return r
     }
     pen.segs.forEach((s, n) => {
       if (n === pen.intro) introLen = S[S.length - 1]
-      if (s.w !== undefined) {
+      if ('w' in s) {
         if (s.w !== weight) {
           weight = s.w
           run = null
         }
         return
       }
-      if (s.lift) {
+      if ('lift' in s) {
         /* the pen lifts: the line jumps, and no length is added */
         const [x, y] = s.lift
         X.push(x)
@@ -806,7 +844,7 @@ import { SCRIBBLE } from '../scribble.js'
         Math.abs(run.at[0] - s[0][0]) > 0.05 ||
         Math.abs(run.at[1] - s[0][1]) > 0.05
       )
-        startRun(s[0])
+        run = startRun(s[0])
       run.d += `C${f(s[1][0])} ${f(s[1][1])} ${f(s[2][0])} ${f(s[2][1])} ${f(s[3][0])} ${f(s[3][1])}`
       run.at = s[3]
       const rough = len(sub(s[1], s[0])) + len(sub(s[2], s[1])) + len(sub(s[3], s[2]))
@@ -830,9 +868,9 @@ import { SCRIBBLE } from '../scribble.js'
       const el = document.createElementNS('http://www.w3.org/2000/svg', 'path')
       el.setAttribute('fill', 'none')
       svg.appendChild(el)
-      strokes.push({ el })
+      strokes.push({ el, a: 0, b: 0, len: 0, shown: -1 })
     }
-    while (strokes.length > runs.length) strokes.pop().el.remove()
+    while (strokes.length > runs.length) strokes.pop()!.el.remove()
     runs.forEach((r, i) => {
       const st = strokes[i]
       Object.assign(st, { a: r.a, b: r.b, len: Math.max(0.1, r.b - r.a), shown: -1 })
@@ -845,8 +883,8 @@ import { SCRIBBLE } from '../scribble.js'
   }
 
   /* how much line there should be when the pen is level with page-y */
-  function lengthAt(y) {
-    const { M, S } = table
+  function lengthAt(y: number) {
+    const { M, S } = table!
     if (y >= M[M.length - 1]) return total
     let lo = 0,
       hi = M.length - 1
@@ -857,8 +895,8 @@ import { SCRIBBLE } from '../scribble.js'
     }
     return S[lo]
   }
-  function pointAt(s) {
-    const { X, Y, S } = table
+  function pointAt(s: number) {
+    const { X, Y, S } = table!
     let lo = 0,
       hi = S.length - 1
     while (lo < hi) {
@@ -886,7 +924,7 @@ import { SCRIBBLE } from '../scribble.js'
     frozen = false
 
   /* how far the line should be drawn for a given scroll position */
-  function goal(sy) {
+  function goal(sy: number) {
     const vh = window.innerHeight
     const y = sy - (page.getBoundingClientRect().top + window.scrollY)
     const max = Math.max(1, document.documentElement.scrollHeight - vh)
@@ -916,7 +954,7 @@ import { SCRIBBLE } from '../scribble.js'
      still gives one continuous stroke. */
   let sy = window.scrollY,
     vel = 0
-  function tick(now) {
+  function tick(now: number) {
     raf = 0
     if (!table || frozen) return
     if (reduceMQ.matches) {
@@ -1021,7 +1059,7 @@ import { SCRIBBLE } from '../scribble.js'
   startUp()
 
   /* for screenshots and the curious: show the whole line at once */
-  window.__lineShowAll = () => {
+  win.__lineShowAll = () => {
     frozen = false
     build()
     frozen = true

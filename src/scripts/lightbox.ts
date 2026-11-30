@@ -11,44 +11,66 @@
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
 const CAPTION_SPACE = 64 // room under the photo for its caption, when it has one
 
-/**
- * @typedef {object} LightboxItem
- * @property {HTMLElement} el  the thumbnail it opens from and flies back to
- * @property {string} src  the full size photo
- * @property {number} w  the photo's width (only the ratio matters)
- * @property {number} h  the photo's height
- * @property {string} alt
- * @property {string} [caption]
- * @property {() => string} [preview]  a smaller copy that's already loaded, shown while `src` loads
- * @property {() => number} [angle]  the thumbnail's tilt, in degrees
- */
+export interface LightboxItem {
+  /** the thumbnail it opens from and flies back to */
+  el: HTMLElement
+  /** the full size photo */
+  src: string
+  /** the photo's width (only the ratio matters) */
+  w: number
+  /** the photo's height */
+  h: number
+  alt: string
+  caption?: string
+  /** a smaller copy that's already loaded, shown while `src` loads */
+  preview?: () => string
+  /** the thumbnail's tilt, in degrees */
+  angle?: () => number
+}
 
-/**
- * @param {LightboxItem[]} items
- * @param {{ onReturn?: (i: number) => void }} [hooks]
- *   onReturn: the photo now on screen is about to fly back to its thumbnail
- * @returns {{ open: (i: number) => void, isOpen: () => boolean } | null}
- */
-export function createLightbox(items, { onReturn } = {}) {
-  const box = document.getElementById('closer')
-  if (!box || !items.length) return null
-  const fig = document.getElementById('closer-print')
-  const img = document.getElementById('closer-img')
+export interface LightboxOptions {
+  /** the photo now on screen is about to fly back to its thumbnail */
+  onReturn?: (i: number) => void
+}
+
+export interface Lightbox {
+  open: (i: number) => void
+  isOpen: () => boolean
+}
+
+/** Where a photo sits on screen when it's open. */
+interface Box {
+  w: number
+  h: number
+  x: number
+  y: number
+}
+
+export function createLightbox(
+  items: LightboxItem[],
+  { onReturn }: LightboxOptions = {}
+): Lightbox | null {
+  const closer = document.getElementById('closer')
+  if (!closer || !items.length) return null
+  const box: HTMLElement = closer // so the functions below know it's there
+  // the rest of the markup is in Lightbox.astro alongside #closer
+  const fig = document.getElementById('closer-print')!
+  const img = document.getElementById('closer-img') as HTMLImageElement
   const caption = document.getElementById('closer-caption')
-  const prevBtn = document.getElementById('closer-prev')
-  const nextBtn = document.getElementById('closer-next')
-  const closeBtn = document.getElementById('closer-close')
+  const prevBtn = document.getElementById('closer-prev')!
+  const nextBtn = document.getElementById('closer-next')!
+  const closeBtn = document.getElementById('closer-close')!
   const n = items.length
   prevBtn.hidden = nextBtn.hidden = n < 2
 
   let current = -1 // the photo on screen, or -1 when closed
-  let lifted = null // the thumbnail that's hidden while its photo is out
+  let lifted: HTMLElement | null = null // the thumbnail that's hidden while its photo is out
   let closing = false
   let sliding = false
 
   // the slide between photos runs on timers; closing cancels them so nothing is left hidden
-  const timers = new Set()
-  const later = (fn, ms) => {
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const later = (fn: () => void, ms: number) => {
     const id = setTimeout(() => {
       timers.delete(id)
       fn()
@@ -60,8 +82,8 @@ export function createLightbox(items, { onReturn } = {}) {
     timers.clear()
   }
 
-  const wrap = (i) => (i + n) % n
-  const setLifted = (el) => {
+  const wrap = (i: number) => (i + n) % n
+  const setLifted = (el: HTMLElement | null) => {
     lifted?.classList.remove('lifted')
     lifted = el
     lifted?.classList.add('lifted')
@@ -70,7 +92,7 @@ export function createLightbox(items, { onReturn } = {}) {
   /* ---------- where the photo goes ---------- */
 
   /** The biggest box with the photo's shape that fits the screen, centered. */
-  function fit(item) {
+  function fit(item: LightboxItem): Box {
     const ratio = item.w / item.h
     const vw = window.innerWidth
     const vh = window.innerHeight
@@ -86,7 +108,7 @@ export function createLightbox(items, { onReturn } = {}) {
   }
 
   /** The transform that puts the open photo exactly over its thumbnail. */
-  function overThumbnail(item, box) {
+  function overThumbnail(item: LightboxItem, box: Box) {
     const r = item.el.getBoundingClientRect()
     const scale = item.el.offsetWidth / box.w
     const dx = r.left + r.width / 2 - (box.x + box.w / 2)
@@ -95,7 +117,7 @@ export function createLightbox(items, { onReturn } = {}) {
   }
 
   /** Put photo `i` in the lightbox (without animating) and return its box. */
-  function show(i) {
+  function show(i: number) {
     current = i
     const item = items[i]
     const t = fit(item)
@@ -122,7 +144,7 @@ export function createLightbox(items, { onReturn } = {}) {
 
   /* ---------- open, flip through, close ---------- */
 
-  function open(i) {
+  function open(i: number) {
     if (current >= 0) return
     closing = false
     const t = show(i)
@@ -140,7 +162,7 @@ export function createLightbox(items, { onReturn } = {}) {
   }
 
   /** Slide the photo out, swap in the next (dir 1) or previous (dir -1), and slide it in. */
-  function step(dir) {
+  function step(dir: number) {
     if (current < 0 || closing || sliding || n < 2) return
     const next = wrap(current + dir)
     if (reduce.matches) {
@@ -183,7 +205,7 @@ export function createLightbox(items, { onReturn } = {}) {
     fig.style.opacity = '1'
     fig.style.transform = overThumbnail(item, fit(item))
     let finished = false
-    const done = (e) => {
+    const done = (e?: TransitionEvent) => {
       if (finished || (e && (e.target !== fig || e.propertyName !== 'transform'))) return
       finished = true
       fig.removeEventListener('transitionend', done)
@@ -194,7 +216,7 @@ export function createLightbox(items, { onReturn } = {}) {
       releaseFocus(item.el)
     }
     fig.addEventListener('transitionend', done)
-    setTimeout(done, 600)
+    setTimeout(() => done(), 600)
   }
 
   /* ---------- input ---------- */
@@ -222,9 +244,9 @@ export function createLightbox(items, { onReturn } = {}) {
   })
 
   // a tap closes; a sideways swipe goes to the next one, a vertical one closes
-  let down = null
+  let down: { x: number; y: number } | null = null
   box.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('button')) down = { x: e.clientX, y: e.clientY }
+    if (!(e.target as Element).closest('button')) down = { x: e.clientX, y: e.clientY }
   })
   box.addEventListener('pointerup', (e) => {
     if (!down) return
@@ -277,12 +299,14 @@ export function createLightbox(items, { onReturn } = {}) {
 
   /* ---------- focus: the page behind is inert while it's open ---------- */
 
-  let inerted = []
+  let inerted: HTMLElement[] = []
   const focusables = () =>
-    [...box.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])')].filter(
-      (el) => !el.hidden && el.getClientRects().length > 0
-    )
-  function keepTabInside(e) {
+    [
+      ...box.querySelectorAll<HTMLElement>(
+        'button, [href], [tabindex]:not([tabindex="-1"])'
+      ),
+    ].filter((el) => !el.hidden && el.getClientRects().length > 0)
+  function keepTabInside(e: KeyboardEvent) {
     if (e.key !== 'Tab') return
     const els = focusables()
     const first = els[0]
@@ -299,15 +323,16 @@ export function createLightbox(items, { onReturn } = {}) {
       first.focus()
     }
   }
-  function trapFocus(focusEl) {
+  function trapFocus(focusEl: HTMLElement) {
     inerted = [...document.body.children].filter(
-      (el) => el !== box && !el.contains(box) && !el.inert
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement && el !== box && !el.contains(box) && !el.inert
     )
     inerted.forEach((el) => (el.inert = true))
     document.addEventListener('keydown', keepTabInside, true)
     focusEl.focus({ preventScroll: true })
   }
-  function releaseFocus(returnTo) {
+  function releaseFocus(returnTo: HTMLElement) {
     inerted.forEach((el) => (el.inert = false))
     inerted = []
     document.removeEventListener('keydown', keepTabInside, true)

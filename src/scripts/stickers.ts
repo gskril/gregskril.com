@@ -2,24 +2,67 @@
   Two bread stickers ride along on the photo pile (photos.js moves them around like the
   prints). Click one to take a bite; once one is eaten, a different bread pops up in its place.
 */
-import { crunch, preloadCrunch } from './crunch.js'
+import { crunch, preloadCrunch } from './crunch'
 import { babka, baguette, loaf } from '../art'
 
 const ART = { babka, baguette, loaf }
 
+export type Bread = keyof typeof ART
+
+/** One bite: where it lands and its radius, all as shares of the sticker's width. */
+interface Bite {
+  x: number
+  y: number
+  r: number
+  /** [x offset, y offset (in bite radii), size] */
+  cuts: [number, number, number][]
+}
+
+/** An alpha map of a bread's art, SHAPE_W wide and H tall. */
+interface Shape {
+  a: Uint8ClampedArray
+  H: number
+}
+
+export interface Sticker {
+  el: HTMLElement
+  art: HTMLElement
+  name: Bread
+  bites: Bite[]
+  /** where it sits, as shares of the pile's width and height */
+  fx: number
+  fy: number
+  /** its tilt, in degrees */
+  r: number
+  z: number
+  /** the visitor has dragged it somewhere */
+  moved: boolean
+  sticker: true
+  /** busy being eaten or popping back up; bites are ignored */
+  busy: boolean
+}
+
+export interface Stickers {
+  stickers: Sticker[]
+  /** Size the stickers for a pile `w` wide and `h` tall, and (unless `keep`) put them back on its corners. */
+  fit: (w: number, h: number, keep?: boolean) => void
+  bite: (st: Sticker, e: { clientX: number; clientY: number }) => void
+  preloadSound: () => void
+}
+
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-/**
- * @param {HTMLElement} pile
- * @param {(st: object) => void} place  puts a sticker where its fx, fy and r say
- */
-export function createStickers(pile, place) {
-  const BREADS = ['baguette', 'babka', 'loaf']
+/** `place` puts a sticker where its fx, fy and r say. */
+export function createStickers(
+  pile: HTMLElement,
+  place: (st: Sticker) => void
+): Stickers {
+  const BREADS: Bread[] = ['baguette', 'babka', 'loaf']
   /* width as a share of the bigger sticker size, so each bread looks about the same size */
-  const WIDTH = { baguette: 0.6, babka: 1, loaf: 0.95 }
-  const BITES = { baguette: 5, babka: 5, loaf: 4 }
+  const WIDTH: Record<Bread, number> = { baguette: 0.6, babka: 1, loaf: 0.95 }
+  const BITES: Record<Bread, number> = { baguette: 5, babka: 5, loaf: 4 }
   let stickerBase = 100
-  function setBread(st, name) {
+  function setBread(st: Sticker, name: Bread) {
     st.name = name
     st.bites = []
     st.el.className = `sticker sticker-${name}`
@@ -31,9 +74,10 @@ export function createStickers(pile, place) {
   }
   /* An alpha map of each bread's art, so a bite can find the bread's real edge. */
   const SHAPE_W = 160
-  const shapes = {}
-  function shape(name) {
-    if (shapes[name] !== undefined) return shapes[name]
+  const shapes: Partial<Record<Bread, Shape | null>> = {}
+  function shape(name: Bread): Shape | null {
+    const known = shapes[name]
+    if (known !== undefined) return known
     shapes[name] = null
     try {
       const svg = ART[name].replace(/var\(--[\w-]+\)/g, '#000')
@@ -47,7 +91,7 @@ export function createStickers(pile, place) {
           const c = document.createElement('canvas')
           c.width = SHAPE_W
           c.height = H
-          const g = c.getContext('2d', { willReadFrequently: true })
+          const g = c.getContext('2d', { willReadFrequently: true })!
           g.drawImage(img, 0, 0, SHAPE_W, H)
           shapes[name] = { a: g.getImageData(0, 0, SHAPE_W, H).data, H }
         } catch (e) {
@@ -61,7 +105,7 @@ export function createStickers(pile, place) {
     return null
   }
   /* is there still bread at (x, y)? both are shares of the sticker's width */
-  function solid(st, m, x, y) {
+  function solid(st: Sticker, m: Shape, x: number, y: number) {
     const px = Math.round(x * SHAPE_W),
       py = Math.round(y * SHAPE_W)
     if (px < 0 || py < 0 || px >= SHAPE_W || py >= m.H) return false
@@ -73,19 +117,22 @@ export function createStickers(pile, place) {
     return true
   }
 
-  const stickers = [
+  const start: [Bread, number][] = [
     ['baguette', 34],
     ['babka', -14],
-  ].map(([name, r]) => {
+  ]
+  const stickers = start.map(([name, r]) => {
     const s = document.createElement('span')
     s.setAttribute('aria-hidden', 'true')
     const art = document.createElement('span')
     art.className = 'sticker-art'
     s.appendChild(art)
     pile.appendChild(s)
-    const st = {
+    const st: Sticker = {
       el: s,
       art,
+      name,
+      bites: [],
       fx: 0,
       fy: 0,
       r,
@@ -101,9 +148,9 @@ export function createStickers(pile, place) {
   /* A bite is a few overlapping circles cut out of the art with a CSS mask: one big one
      for the mouthful and two smaller ones either side for the tooth marks. */
   /* bites are stored as shares of the sticker's width, so they stay put when it resizes */
-  function paintBites(st) {
+  function paintBites(st: Sticker) {
     const W = st.el.offsetWidth
-    const layers = []
+    const layers: string[] = []
     for (const b of st.bites) {
       for (const [ox, oy, k] of b.cuts) {
         const r = b.r * k * W
@@ -121,7 +168,7 @@ export function createStickers(pile, place) {
     st2.webkitMaskComposite = layers.length ? 'source-in' : ''
   }
 
-  function crumbs(st, x, y) {
+  function crumbs(st: Sticker, x: number, y: number) {
     if (reduce.matches) return
     const rect = pile.getBoundingClientRect()
     for (let i = 0; i < 6; i++) {
@@ -153,7 +200,7 @@ export function createStickers(pile, place) {
     }
   }
 
-  function bite(st, e) {
+  function bite(st: Sticker, e: { clientX: number; clientY: number }) {
     if (st.busy) return
     /* where the click landed, in the sticker's own (unrotated, unscaled) coordinates */
     const w = st.el.offsetWidth,
@@ -207,7 +254,11 @@ export function createStickers(pile, place) {
           /* point back into the bread (-u), swung by deg */
           const dx = -ux * c + nx * sn,
             dy = -uy * c + ny * sn
-          return [dx * 0.93, dy * 0.93, 0.2 + Math.random() * 0.05]
+          return [dx * 0.93, dy * 0.93, 0.2 + Math.random() * 0.05] as [
+            number,
+            number,
+            number,
+          ]
         }),
       ],
     })
@@ -228,10 +279,10 @@ export function createStickers(pile, place) {
   }
 
   /* the last bite: it's gone, and a different bread pops up in its place */
-  function eaten(st) {
+  function eaten(st: Sticker) {
     st.busy = true
     const other = stickers.find((o) => o !== st)
-    const choices = BREADS.filter((n) => n !== st.name && n !== other.name)
+    const choices = BREADS.filter((n) => n !== st.name && n !== other?.name)
     const pool = choices.length ? choices : BREADS.filter((n) => n !== st.name)
     const next = pool[Math.floor(Math.random() * pool.length)]
     const swap = () => {
@@ -269,7 +320,7 @@ export function createStickers(pile, place) {
       { duration: 260, easing: 'ease-in', fill: 'forwards' }
     ).onfinish = (ev) => {
       st.art.style.opacity = '0'
-      ev.target.cancel()
+      ;(ev.target as Animation).cancel()
       setTimeout(() => {
         st.art.style.opacity = ''
         swap()
@@ -278,11 +329,11 @@ export function createStickers(pile, place) {
   }
 
   /** Size the stickers for a pile `w` wide and `h` tall, and (unless `keep`) put them back on its corners. */
-  function fit(w, h, keep) {
+  function fit(w: number, h: number, keep?: boolean) {
     const small = Math.min(64, w * 0.09),
       big = Math.min(110, w * 0.2)
     stickerBase = big
-    const spots = [
+    const spots: [number, number][] = [
       [w - small * 0.9, -small * 0.9],
       [-big * 0.25, h - big * 0.55],
     ]
