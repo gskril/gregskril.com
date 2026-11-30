@@ -2,7 +2,7 @@
   Two bread stickers ride along on the photo pile (photos.js moves them around like the
   prints). Click one to take a bite; once one is eaten, a different bread pops up in its place.
 */
-import { crunch, preloadCrunch } from './crunch.js'
+import { crunch, preloadCrunch } from './crunch'
 import { babka, baguette, loaf } from '../art'
 
 const ART = { babka, baguette, loaf }

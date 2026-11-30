@@ -3,9 +3,9 @@ import GoodBread from '../layouts/GoodBread.astro'
 import Lightbox from '../components/Lightbox.astro'
 import Eyes from '../components/Eyes.astro'
 import ART from '../art'
-import { PHOTOS, CDN, photoUrl, srcset, label } from '../photos.js'
-import { pileLayout, COLUMN_QUERIES } from '../scripts/pile-layout.js'
-import { GREG, GREG_W, GREG_H } from '../portrait.js'
+import { PHOTOS, CDN, photoUrl, srcset, label } from '../photos'
+import { pileLayout, COLUMN_QUERIES } from '../scripts/pile-layout'
+import { GREG, GREG_W, GREG_H } from '../portrait'
 
 /* Place the prints in plain CSS, with the same numbers photos.js uses, so the pile is in its
    final spot before the script loads (and stays put if it never does). Columns change with the
@@ -259,7 +259,7 @@ const projects = [
 </GoodBread>
 
 <script>
-  import '../scripts/eyes.js'
-  import '../scripts/photos.js'
-  import '../scripts/line.js'
+  import '../scripts/eyes'
+  import '../scripts/photos'
+  import '../scripts/line'
 </script>

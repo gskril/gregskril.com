@@ -4,10 +4,10 @@
   life: the layout as the page resizes, and dragging. Clicking a print opens it in the shared
   lightbox (lightbox.js); the bread stickers that ride along are in stickers.js.
 */
-import { createLightbox } from './lightbox.js'
-import { createStickers } from './stickers.js'
-import { PHOTOS, photoUrl } from '../photos.js'
-import { pileLayout, columnsNow } from './pile-layout.js'
+import { createLightbox } from './lightbox'
+import { createStickers } from './stickers'
+import { PHOTOS, photoUrl } from '../photos'
+import { pileLayout, columnsNow } from './pile-layout'
 
 ;(() => {
   'use strict'

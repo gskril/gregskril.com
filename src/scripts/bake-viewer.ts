@@ -1,5 +1,5 @@
 /* The photos on a bake page open in the shared lightbox. */
-import { createLightbox } from './lightbox.js'
+import { createLightbox } from './lightbox'
 
 const buttons = [...document.querySelectorAll('.bk-print')]
 const lightbox = createLightbox(

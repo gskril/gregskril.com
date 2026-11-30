@@ -9,8 +9,8 @@
   wandering runs between them borrow the shape of her hero line and dividers. The whole
   route is re-measured from the live layout on every resize, so it always fits the page.
 */
-import { GREG, GREG_W } from '../portrait.js'
-import { SCRIBBLE } from '../scribble.js'
+import { GREG, GREG_W } from '../portrait'
+import { SCRIBBLE } from '../scribble'
 
 ;(() => {
   'use strict'
