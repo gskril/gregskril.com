@@ -7,7 +7,7 @@ import { PHOTOS, CDN, photoUrl, srcset, label } from '../photos'
 import { pileLayout, COLUMN_QUERIES } from '../scripts/pile-layout'
 import { GREG, GREG_W, GREG_H } from '../portrait'
 
-/* Place the prints in plain CSS, with the same numbers photos.js uses, so the pile is in its
+/* Place the prints in plain CSS, with the same numbers photos.ts uses, so the pile is in its
    final spot before the script loads (and stays put if it never does). Columns change with the
    pile's width, which is the viewport minus the gutters: 2 below ~566px, 3 below ~935px, then 4. */
 const pct = (v: number) => `${(v * 100).toFixed(3)}%`
@@ -78,7 +78,7 @@ const projects = [
   </noscript>
 
   <div class="page" id="page">
-    <!-- the one line: built and drawn by line.js -->
+    <!-- the one line: built and drawn by line.ts -->
     <svg id="line" aria-hidden="true" focusable="false"></svg>
     <div id="tip" aria-hidden="true"><span set:html={ART.loaf} /></div>
 

@@ -5,31 +5,49 @@
   lightbox (lightbox.js); the bread stickers that ride along are in stickers.js.
 */
 import { createLightbox } from './lightbox'
-import { createStickers } from './stickers'
-import { PHOTOS, photoUrl } from '../photos'
+import { createStickers, type Sticker } from './stickers'
+import { PHOTOS, photoUrl, type Photo } from '../photos'
 import { pileLayout, columnsNow } from './pile-layout'
 
+interface Print {
+  el: HTMLElement
+  img: HTMLImageElement
+  data: Photo
+  i: number
+  /* where it sits, as shares of the pile's width and height */
+  fx: number
+  fy: number
+  /* its tilt, in degrees */
+  r: number
+  z: number
+  /* the visitor has dragged it somewhere */
+  moved: boolean
+  sticker?: false
+}
+/* anything on the pile that can be dragged around */
+type Item = Print | Sticker
 ;(() => {
   'use strict'
 
   const pile = document.getElementById('a-pile')
   if (!pile) return
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
   /* ---------- the prints, from the page ---------- */
-  const prints = [...pile.querySelectorAll('.print')].map((el) => {
+  const prints = [...pile.querySelectorAll<HTMLElement>('.print')].map((el): Print => {
     const i = Number(el.dataset.i)
     return {
       el,
-      img: el.querySelector('img'),
+      /* every print the build writes has its picture */
+      img: el.querySelector('img')!,
       data: PHOTOS[i],
       i,
       fx: 0,
       fy: 0,
       r: 0,
       z: i + 1,
-      moved: undefined,
+      moved: false,
     }
   })
   if (!prints.length) return
@@ -59,6 +77,7 @@ import { pileLayout, columnsNow } from './pile-layout'
     cw = 0,
     ch = 0
   function layout() {
+    if (!pile) return
     const w = pile.clientWidth
     if (!w || dragging) return
     const c = columnsNow()
@@ -90,16 +109,16 @@ import { pileLayout, columnsNow } from './pile-layout'
     }
     breads.fit(w, ch, keep)
   }
-  function place(p, tilt = 0) {
+  function place(p: Item, tilt = 0) {
     p.el.style.setProperty('--x', `${(p.fx * cw).toFixed(1)}px`)
     p.el.style.setProperty('--y', `${(p.fy * ch).toFixed(1)}px`)
     p.el.style.setProperty('--r', `${(p.r + tilt).toFixed(2)}deg`)
-    p.el.style.zIndex = p.z
+    p.el.style.zIndex = String(p.z)
   }
 
   /* keep z-indexes small so the stickers stay on top */
   let zTop = prints.length
-  function raise(p) {
+  function raise(p: Print) {
     p.z = ++zTop
     if (zTop > 50) {
       prints
@@ -107,21 +126,21 @@ import { pileLayout, columnsNow } from './pile-layout'
         .sort((a, b) => a.z - b.z)
         .forEach((q, k) => {
           q.z = k + 1
-          q.el.style.zIndex = q.z
+          q.el.style.zIndex = String(q.z)
         })
       zTop = prints.length
     }
-    p.el.style.zIndex = p.z
+    p.el.style.zIndex = String(p.z)
   }
 
   /* ---------- drag: positions are applied once a frame, and the tilt is smoothed ---------- */
-  let dragging = null
-  function draggable(p, onTap) {
+  let dragging: Item | null = null
+  function draggable(p: Item, onTap: (e: MouseEvent) => void) {
     let sx = 0,
       sy = 0,
       ox = 0,
       oy = 0,
-      id = null,
+      id: number | null = null,
       moved = false
     let tx = 0,
       ty = 0,
@@ -186,7 +205,7 @@ import { pileLayout, columnsNow } from './pile-layout'
       ty = oy + dy
       kick()
     })
-    const end = (e) => {
+    const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return
       id = null
       if (dragging === p) dragging = null

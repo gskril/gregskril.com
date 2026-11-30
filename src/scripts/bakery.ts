@@ -6,36 +6,190 @@
   or full storage just means progress lasts until the tab closes.
 */
 
+interface State {
+  loaves: number
+  total: number
+  clicks: number
+  owned: Record<string, number>
+  tech: string[]
+  miles: string[]
+  t: number
+}
+
+interface Helper {
+  id: string
+  name: string
+  desc: string
+  cost: number
+  lps: number
+}
+
+interface Tech {
+  id: string
+  name: string
+  desc: string
+  cost: number
+  show: (s: State) => boolean
+  click?: number
+  helper?: [string, number]
+  share?: number
+}
+
+interface Mile {
+  id: string
+  name: string
+  at?: number
+  clicks?: number
+}
+
+interface Bread {
+  id: string
+  at: number
+  name: string
+}
+
 const KEY = 'gb-loaf-around-v1'
 const GROWTH = 1.16 // each extra of the same helper costs 16% more
 const AWAY_CAP = 7 * 24 * 3600 // count at most a week of time away
 const MILE_BONUS = 0.05 // each milestone adds 5% to everything helpers bake
 
-const HELPERS = [
-  { id: 'jar', name: 'Starter jar', desc: 'Bubbly sourdough starter. Feed it and it feeds you.', cost: 12, lps: 0.2 },
-  { id: 'oven', name: 'Extra oven', desc: 'One more deck to bake on.', cost: 90, lps: 1.2 },
-  { id: 'apprentice', name: 'Apprentice', desc: 'Eager, floury, learning to shape.', cost: 900, lps: 7 },
-  { id: 'stall', name: 'Market stall', desc: 'Saturday mornings. Sold out by ten.', cost: 9500, lps: 40 },
-  { id: 'bakery', name: 'Corner bakery', desc: 'A storefront with a bell on the door.', cost: 110000, lps: 220 },
-  { id: 'mill', name: 'Stone mill', desc: 'Fresh flour, ground down the street.', cost: 1.2e6, lps: 1300 },
-  { id: 'field', name: 'Wheat field', desc: 'Grow the grain yourself. Very patient.', cost: 1.5e7, lps: 7000 },
+const HELPERS: Helper[] = [
+  {
+    id: 'jar',
+    name: 'Starter jar',
+    desc: 'Bubbly sourdough starter. Feed it and it feeds you.',
+    cost: 12,
+    lps: 0.2,
+  },
+  {
+    id: 'oven',
+    name: 'Extra oven',
+    desc: 'One more deck to bake on.',
+    cost: 90,
+    lps: 1.2,
+  },
+  {
+    id: 'apprentice',
+    name: 'Apprentice',
+    desc: 'Eager, floury, learning to shape.',
+    cost: 900,
+    lps: 7,
+  },
+  {
+    id: 'stall',
+    name: 'Market stall',
+    desc: 'Saturday mornings. Sold out by ten.',
+    cost: 9500,
+    lps: 40,
+  },
+  {
+    id: 'bakery',
+    name: 'Corner bakery',
+    desc: 'A storefront with a bell on the door.',
+    cost: 110000,
+    lps: 220,
+  },
+  {
+    id: 'mill',
+    name: 'Stone mill',
+    desc: 'Fresh flour, ground down the street.',
+    cost: 1.2e6,
+    lps: 1300,
+  },
+  {
+    id: 'field',
+    name: 'Wheat field',
+    desc: 'Grow the grain yourself. Very patient.',
+    cost: 1.5e7,
+    lps: 7000,
+  },
 ]
 
 // One-time techniques. `show` decides when one appears in the shop.
-const TECH = [
-  { id: 'flour', name: 'Better flour', desc: 'Every press bakes twice as much.', cost: 80, show: (s) => s.total >= 30, click: 2 },
-  { id: 'feed', name: 'Rye feed', desc: 'Starter jars bake twice as fast.', cost: 400, show: (s) => own(s, 'jar') >= 5, helper: ['jar', 2] },
-  { id: 'fold', name: 'Stretch and fold', desc: 'Presses bake twice as much again.', cost: 600, show: (s) => s.total >= 250, click: 2 },
-  { id: 'peel', name: 'Long wooden peel', desc: 'Ovens bake twice as fast.', cost: 3000, show: (s) => own(s, 'oven') >= 5, helper: ['oven', 2] },
-  { id: 'steam', name: 'Steam in the oven', desc: 'Presses bake three times as much.', cost: 6000, show: (s) => s.total >= 2000, click: 3 },
-  { id: 'radio', name: 'Kitchen radio', desc: 'Apprentices work twice as fast.', cost: 25000, show: (s) => own(s, 'apprentice') >= 5, helper: ['apprentice', 2] },
-  { id: 'lame', name: 'Sharp lame', desc: 'Each press also adds 4% of your loaves per second.', cost: 50000, show: (s) => s.total >= 15000, share: 0.04 },
-  { id: 'awning', name: 'Striped awning', desc: 'Market stalls sell twice as much.', cost: 250000, show: (s) => own(s, 'stall') >= 5, helper: ['stall', 2] },
-  { id: 'banneton', name: 'Cane banneton', desc: 'Presses bake four times as much.', cost: 400000, show: (s) => s.total >= 100000, click: 4 },
-  { id: 'bell', name: 'Brass door bell', desc: 'Corner bakeries bake twice as much.', cost: 3e6, show: (s) => own(s, 'bakery') >= 5, helper: ['bakery', 2] },
+const TECH: Tech[] = [
+  {
+    id: 'flour',
+    name: 'Better flour',
+    desc: 'Every press bakes twice as much.',
+    cost: 80,
+    show: (s) => s.total >= 30,
+    click: 2,
+  },
+  {
+    id: 'feed',
+    name: 'Rye feed',
+    desc: 'Starter jars bake twice as fast.',
+    cost: 400,
+    show: (s) => own(s, 'jar') >= 5,
+    helper: ['jar', 2],
+  },
+  {
+    id: 'fold',
+    name: 'Stretch and fold',
+    desc: 'Presses bake twice as much again.',
+    cost: 600,
+    show: (s) => s.total >= 250,
+    click: 2,
+  },
+  {
+    id: 'peel',
+    name: 'Long wooden peel',
+    desc: 'Ovens bake twice as fast.',
+    cost: 3000,
+    show: (s) => own(s, 'oven') >= 5,
+    helper: ['oven', 2],
+  },
+  {
+    id: 'steam',
+    name: 'Steam in the oven',
+    desc: 'Presses bake three times as much.',
+    cost: 6000,
+    show: (s) => s.total >= 2000,
+    click: 3,
+  },
+  {
+    id: 'radio',
+    name: 'Kitchen radio',
+    desc: 'Apprentices work twice as fast.',
+    cost: 25000,
+    show: (s) => own(s, 'apprentice') >= 5,
+    helper: ['apprentice', 2],
+  },
+  {
+    id: 'lame',
+    name: 'Sharp lame',
+    desc: 'Each press also adds 4% of your loaves per second.',
+    cost: 50000,
+    show: (s) => s.total >= 15000,
+    share: 0.04,
+  },
+  {
+    id: 'awning',
+    name: 'Striped awning',
+    desc: 'Market stalls sell twice as much.',
+    cost: 250000,
+    show: (s) => own(s, 'stall') >= 5,
+    helper: ['stall', 2],
+  },
+  {
+    id: 'banneton',
+    name: 'Cane banneton',
+    desc: 'Presses bake four times as much.',
+    cost: 400000,
+    show: (s) => s.total >= 100000,
+    click: 4,
+  },
+  {
+    id: 'bell',
+    name: 'Brass door bell',
+    desc: 'Corner bakeries bake twice as much.',
+    cost: 3e6,
+    show: (s) => own(s, 'bakery') >= 5,
+    helper: ['bakery', 2],
+  },
 ]
 
-const MILES = [
+const MILES: Mile[] = [
   { id: 'm1', at: 100, name: 'First batch' },
   { id: 'm2', at: 1000, name: 'Farmers market regular' },
   { id: 'm3', at: 10000, name: 'Neighborhood favorite' },
@@ -48,24 +202,25 @@ const MILES = [
 ]
 
 // The bread you press changes as the bakery grows.
-const BREADS = [
+const BREADS: Bread[] = [
   { id: 'loaf', at: 0, name: 'Country loaf' },
   { id: 'babka', at: 10000, name: 'Babka' },
   { id: 'baguette', at: 1e6, name: 'Baguette' },
 ]
 
-function own(s, id) {
+function own(s: State, id: string) {
   return s.owned[id] || 0
 }
 
-function fresh() {
+function fresh(): State {
   return { loaves: 0, total: 0, clicks: 0, owned: {}, tech: [], miles: [], t: Date.now() }
 }
 
-const num = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0)
+const num = (v: unknown): number =>
+  typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0
 
-function load() {
-  let raw = null
+function load(): State | null {
+  let raw: string | null = null
   try {
     raw = localStorage.getItem(KEY)
   } catch (e) {
@@ -79,8 +234,12 @@ function load() {
     s.total = Math.max(num(d.total), s.loaves)
     s.clicks = Math.floor(num(d.clicks))
     for (const h of HELPERS) s.owned[h.id] = Math.floor(num(d.owned && d.owned[h.id]))
-    s.tech = Array.isArray(d.tech) ? d.tech.filter((id) => TECH.some((t) => t.id === id)) : []
-    s.miles = Array.isArray(d.miles) ? d.miles.filter((id) => MILES.some((m) => m.id === id)) : []
+    s.tech = Array.isArray(d.tech)
+      ? d.tech.filter((id: unknown) => TECH.some((t) => t.id === id))
+      : []
+    s.miles = Array.isArray(d.miles)
+      ? d.miles.filter((id: unknown) => MILES.some((m) => m.id === id))
+      : []
     s.t = num(d.t) || Date.now()
     return s
   } catch (e) {
@@ -107,11 +266,12 @@ function forget() {
 
 /* ---------- the numbers ---------- */
 
-const has = (id) => state.tech.includes(id)
+const has = (id: string) => state.tech.includes(id)
 
-function helperRate(h) {
+function helperRate(h: Helper) {
   let r = h.lps
-  for (const t of TECH) if (t.helper && t.helper[0] === h.id && has(t.id)) r *= t.helper[1]
+  for (const t of TECH)
+    if (t.helper && t.helper[0] === h.id && has(t.id)) r *= t.helper[1]
   return r * (1 + MILE_BONUS * state.miles.length)
 }
 
@@ -132,10 +292,17 @@ function perClick() {
   return v + share * lps()
 }
 
-const costOf = (h) => Math.ceil(h.cost * Math.pow(GROWTH, own(state, h.id)))
+const costOf = (h: Helper) => Math.ceil(h.cost * Math.pow(GROWTH, own(state, h.id)))
 
-const UNITS = ['million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion']
-function fmt(n, decimals = 0) {
+const UNITS = [
+  'million',
+  'billion',
+  'trillion',
+  'quadrillion',
+  'quintillion',
+  'sextillion',
+]
+function fmt(n: number, decimals = 0) {
   if (n < 1e6) {
     if (decimals && n < 100 && n % 1) return n.toFixed(decimals).replace(/\.0$/, '')
     return Math.floor(n).toLocaleString('en-US')
@@ -143,9 +310,10 @@ function fmt(n, decimals = 0) {
   const e = Math.min(Math.floor(Math.log10(n) / 3), UNITS.length + 1)
   return (n / Math.pow(1000, e)).toFixed(2).replace(/\.?0+$/, '') + ' ' + UNITS[e - 2]
 }
-const plural = (n, one, many) => (Math.floor(n) === 1 && n < 2 ? one : many)
+const plural = (n: number, one: string, many: string) =>
+  Math.floor(n) === 1 && n < 2 ? one : many
 
-function duration(sec) {
+function duration(sec: number) {
   const d = Math.floor(sec / 86400)
   const h = Math.floor((sec % 86400) / 3600)
   const m = Math.floor((sec % 3600) / 60)
@@ -157,7 +325,8 @@ function duration(sec) {
 
 /* ---------- the page ---------- */
 
-const $ = (id) => document.getElementById(id)
+// every id below is in the markup of src/pages/game.astro
+const $ = (id: string) => document.getElementById(id)!
 const el = {
   count: $('gm-count'),
   unit: $('gm-unit'),
@@ -184,11 +353,13 @@ const el = {
   no: $('gm-no'),
 }
 const arts = Object.fromEntries(BREADS.map((b) => [b.id, $('gm-art-' + b.id)]))
-const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: no-preference)') : { matches: true }
+const motion = window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: no-preference)')
+  : { matches: true }
 
 let state = load() || fresh()
 
-function say(msg) {
+function say(msg: string) {
   // clear first so the same message twice is still read out
   el.say.textContent = ''
   setTimeout(() => (el.say.textContent = msg), 30)
@@ -204,8 +375,8 @@ const rows = HELPERS.map((h) => {
     '<span class="gm-buy-count"><span class="gm-buy-own"></span><span class="gm-buy-owned">owned</span></span>' +
     '<span class="gm-buy-text"><span class="gm-buy-name"></span><span class="gm-buy-desc"></span><span class="gm-buy-rate"></span></span>' +
     '<span class="gm-buy-pill">Buy · <span class="gm-buy-cost"></span></span>'
-  b.querySelector('.gm-buy-name').textContent = h.name
-  b.querySelector('.gm-buy-desc').textContent = h.desc
+  b.querySelector('.gm-buy-name')!.textContent = h.name
+  b.querySelector('.gm-buy-desc')!.textContent = h.desc
   b.addEventListener('click', () => buyHelper(h))
   li.appendChild(b)
   el.helpers.appendChild(li)
@@ -213,20 +384,20 @@ const rows = HELPERS.map((h) => {
     h,
     li,
     b,
-    cost: b.querySelector('.gm-buy-cost'),
-    own: b.querySelector('.gm-buy-own'),
-    rate: b.querySelector('.gm-buy-rate'),
+    cost: b.querySelector('.gm-buy-cost')!,
+    own: b.querySelector('.gm-buy-own')!,
+    rate: b.querySelector('.gm-buy-rate')!,
   }
 })
 
-function setText(node, text) {
+function setText(node: Node, text: string) {
   if (node.textContent !== text) node.textContent = text
 }
-function setAttr(node, name, value) {
+function setAttr(node: Element, name: string, value: string) {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value)
 }
 
-function buyHelper(h) {
+function buyHelper(h: Helper) {
   const c = costOf(h)
   if (state.loaves < c) {
     say(`${h.name} costs ${fmt(c)} loaves. You need ${fmt(c - state.loaves)} more.`)
@@ -239,29 +410,35 @@ function buyHelper(h) {
   save()
 }
 
-function buyTech(t) {
+function buyTech(t: Tech) {
   if (has(t.id)) return
   if (state.loaves < t.cost) {
-    say(`${t.name} costs ${fmt(t.cost)} loaves. You need ${fmt(t.cost - state.loaves)} more.`)
+    say(
+      `${t.name} costs ${fmt(t.cost)} loaves. You need ${fmt(t.cost - state.loaves)} more.`
+    )
     return
   }
   state.loaves -= t.cost
   state.tech.push(t.id)
   say(`Learned ${t.name.toLowerCase()}. ${t.desc}`)
   // the bought button disappears; keep keyboard focus in the shop
-  const wasFocused = document.activeElement && document.activeElement.dataset.id === t.id
+  const focused = document.activeElement
+  const wasFocused = focused instanceof HTMLElement && focused.dataset.id === t.id
   techKey = null
   render()
-  if (wasFocused) (el.tech.querySelector('button') || el.helpers.querySelector('button')).focus()
+  if (wasFocused)
+    (el.tech.querySelector('button') || el.helpers.querySelector('button'))?.focus()
   save()
 }
 
-let techKey = null
+let techKey: string | null = null
 function renderTech() {
   const avail = TECH.filter((t) => !has(t.id) && t.show(state))
   const key = avail.map((t) => t.id).join()
   if (key !== techKey) {
-    const hadFocus = el.tech.contains(document.activeElement) ? document.activeElement.dataset.id : null
+    const active = document.activeElement
+    const hadFocus =
+      active instanceof HTMLElement && el.tech.contains(active) ? active.dataset.id : null
     techKey = key
     el.tech.textContent = ''
     for (const t of avail) {
@@ -275,7 +452,7 @@ function renderTech() {
         '<span class="gm-buy-pill">Learn · <span class="gm-buy-cost"></span></span>'
       b.children[0].textContent = t.name
       b.children[1].textContent = t.desc
-      b.querySelector('.gm-buy-cost').textContent = fmt(t.cost)
+      b.querySelector('.gm-buy-cost')!.textContent = fmt(t.cost)
       b.setAttribute('aria-label', `${t.name}, costs ${fmt(t.cost)} loaves. ${t.desc}`)
       b.addEventListener('click', () => buyTech(t))
       li.appendChild(b)
@@ -287,6 +464,7 @@ function renderTech() {
   let affordable = 0
   for (const b of el.tech.querySelectorAll('button')) {
     const t = TECH.find((x) => x.id === b.dataset.id)
+    if (!t) continue
     setAttr(b, 'aria-disabled', String(state.loaves < t.cost))
     if (state.loaves >= t.cost) affordable++
   }
@@ -300,13 +478,15 @@ function checkMiles() {
     if (state.miles.includes(m.id)) continue
     if ((m.at && state.total >= m.at) || (m.clicks && state.clicks >= m.clicks)) {
       state.miles.push(m.id)
-      say(`Milestone: ${m.name}! Your helpers now bake ${Math.round(MILE_BONUS * 100)}% more.`)
+      say(
+        `Milestone: ${m.name}! Your helpers now bake ${Math.round(MILE_BONUS * 100)}% more.`
+      )
       milesKey = null
     }
   }
 }
 
-let milesKey = null
+let milesKey: string | null = null
 function renderMiles() {
   const key = state.miles.join()
   if (key === milesKey) return
@@ -317,8 +497,11 @@ function renderMiles() {
     const li = document.createElement('li')
     const done = state.miles.includes(m.id)
     li.className = done ? 'done' : ''
-    const goal = m.at ? `Bake ${fmt(m.at)} loaves` : `Press the bread ${fmt(m.clicks)} times`
-    li.innerHTML = '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
+    const goal = m.at
+      ? `Bake ${fmt(m.at)} loaves`
+      : `Press the bread ${fmt(m.clicks ?? 0)} times`
+    li.innerHTML =
+      '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
     li.children[0].textContent = done ? '✓' : ''
     li.children[1].textContent = m.name
     li.children[2].textContent = goal + (done ? '' : ' (not yet)')
@@ -346,7 +529,10 @@ function render() {
   el.count.classList.toggle('long', el.count.textContent.length > 7)
   setText(el.unit, plural(state.loaves, 'loaf', 'loaves'))
   setText(el.rate, `${fmt(rate, 1)} per second`)
-  setText(el.perClick, `Each press bakes ${fmt(perClick(), 1)} ${plural(perClick(), 'loaf', 'loaves')}.`)
+  setText(
+    el.perClick,
+    `Each press bakes ${fmt(perClick(), 1)} ${plural(perClick(), 'loaf', 'loaves')}.`
+  )
   for (const r of rows) {
     const c = costOf(r.h)
     const n = own(state, r.h.id)
@@ -354,10 +540,19 @@ function render() {
     setText(r.own, String(n))
     setText(r.rate, `+${fmt(helperRate(r.h), 1)} a second each`)
     setAttr(r.b, 'aria-disabled', String(state.loaves < c))
-    setAttr(r.b, 'aria-label', `${r.h.name}, costs ${fmt(c)} loaves, you own ${n}. ${r.h.desc} Bakes ${fmt(helperRate(r.h), 1)} loaves a second each.`)
+    setAttr(
+      r.b,
+      'aria-label',
+      `${r.h.name}, costs ${fmt(c)} loaves, you own ${n}. ${r.h.desc} Bakes ${fmt(helperRate(r.h), 1)} loaves a second each.`
+    )
     // a helper shows up once you're close to affording the one before it
     const i = HELPERS.indexOf(r.h)
-    r.li.hidden = !(i < 2 || n > 0 || own(state, HELPERS[i - 1].id) > 0 || state.total >= r.h.cost * 0.5)
+    r.li.hidden = !(
+      i < 2 ||
+      n > 0 ||
+      own(state, HELPERS[i - 1].id) > 0 ||
+      state.total >= r.h.cost * 0.5
+    )
   }
   renderTech()
   renderMiles()
@@ -370,10 +565,10 @@ function render() {
 
 /* ---------- pressing the bread ---------- */
 
-let sayTimer = 0
+let sayTimer: ReturnType<typeof setTimeout> | undefined
 let floats = 0
 
-function bake(e) {
+function bake(e: MouseEvent) {
   const v = perClick()
   state.loaves += v
   state.total += v
@@ -382,17 +577,29 @@ function bake(e) {
 
   // screen readers hear the total once the pressing pauses
   clearTimeout(sayTimer)
-  sayTimer = setTimeout(() => (el.sayCount.textContent = `${fmt(state.loaves)} ${plural(state.loaves, 'loaf', 'loaves')}`), 700)
+  sayTimer = setTimeout(
+    () =>
+      (el.sayCount.textContent = `${fmt(state.loaves)} ${plural(state.loaves, 'loaf', 'loaves')}`),
+    700
+  )
 
   if (!motion.matches || !el.bread.animate) return
   el.bread.animate(
-    [{ transform: 'scale(1)' }, { transform: 'scale(.93, .89)' }, { transform: 'scale(1.03, 1.02)' }, { transform: 'scale(1)' }],
+    [
+      { transform: 'scale(1)' },
+      { transform: 'scale(.93, .89)' },
+      { transform: 'scale(1.03, 1.02)' },
+      { transform: 'scale(1)' },
+    ],
     { duration: 220, easing: 'ease-out' }
   )
   if (floats > 24) return
   const box = el.stage.getBoundingClientRect()
   // keyboard presses (detail 0) float from the middle of the bread
-  let x = e && e.detail && e.clientX ? e.clientX - box.left : box.width / 2 + (Math.random() - 0.5) * 60
+  let x =
+    e && e.detail && e.clientX
+      ? e.clientX - box.left
+      : box.width / 2 + (Math.random() - 0.5) * 60
   let y = e && e.detail && e.clientY ? e.clientY - box.top : box.height * 0.4
   x = Math.max(32, Math.min(box.width - 32, x))
   const f = document.createElement('span')
@@ -429,10 +636,11 @@ el.bread.addEventListener('keydown', (e) => {
 
 /* ---------- shop tabs (phones only; CSS ignores them on wider screens) ---------- */
 
-for (const tab of document.querySelectorAll('.gm-tab')) {
+for (const tab of document.querySelectorAll<HTMLElement>('.gm-tab')) {
   tab.addEventListener('click', () => {
     el.shop.dataset.tab = tab.dataset.tab
-    for (const t of document.querySelectorAll('.gm-tab')) t.setAttribute('aria-pressed', String(t === tab))
+    for (const t of document.querySelectorAll('.gm-tab'))
+      t.setAttribute('aria-pressed', String(t === tab))
   })
 }
 
@@ -443,7 +651,7 @@ $('gm-away-x').addEventListener('click', () => {
 
 /* ---------- starting over ---------- */
 
-function showConfirm(on) {
+function showConfirm(on: boolean) {
   el.reset.hidden = on
   el.confirm.hidden = !on
   ;(on ? el.no : el.reset).focus()

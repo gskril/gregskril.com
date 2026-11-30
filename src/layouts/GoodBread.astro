@@ -68,7 +68,7 @@ const { title, description, image, imageAlt, published } = Astro.props
           var imgs = document.querySelectorAll('img[data-src]')
           for (var i = 0; i < imgs.length; i++) {
             var img = imgs[i]
-            // photos.js may already know the exact size
+            // photos.ts may already know the exact size
             if (img.getAttribute('data-sizes') && !img.getAttribute('sizes'))
               img.sizes = img.getAttribute('data-sizes')
             if (img.getAttribute('data-srcset'))

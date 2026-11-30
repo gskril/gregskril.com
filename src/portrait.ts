@@ -1,7 +1,7 @@
 /*
   Erin's portrait of Greg (misc/greg.svg, 438 x 632), in the order the pen draws it.
   It starts at the bridge of the nose, which faces the wordmark, so the line never has to cross the face.
-  line.js draws it with the pen; the homepage also uses it as a plain drawing when JavaScript is off.
+  line.ts draws it with the pen; the homepage also uses it as a plain drawing when JavaScript is off.
 */
 export const GREG = [
   /* nose */ 'M327.989 129.666C324.087 146.65 322.046 163.944 331.463 179.638C345.846 203.61 370.727 219.958 387.202 242.77C398.304 258.141 409.158 275.572 409.158 295.33C409.158 319.092 395.679 337.145 369.904 333.179C349.647 330.063 337.84 320.881 320.005 311.963',

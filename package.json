@@ -11,6 +11,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "check": "astro check",
     "beautify": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,md,astro}\" --ignore-path .gitignore"
   },
   "dependencies": {
@@ -22,8 +23,10 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "prettier": "^3.7.4",
     "prettier-plugin-astro": "^0.14.1",
+    "typescript": "^6",
     "wawoff2": "^2.0.1",
     "wrangler": "^4.156.0"
   }
