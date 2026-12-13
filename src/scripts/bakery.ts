@@ -426,8 +426,13 @@ function buyTech(t: Tech) {
   const wasFocused = focused instanceof HTMLElement && focused.dataset.id === t.id
   techKey = null
   render()
-  if (wasFocused)
-    (el.tech.querySelector('button') || el.helpers.querySelector('button'))?.focus()
+  if (wasFocused) {
+    const tab = el.shop.querySelector<HTMLButtonElement>('.gm-tab[data-tab="tech"]')
+    const fallback = tab?.getClientRects().length
+      ? tab
+      : el.helpers.querySelector('button')
+    ;(el.tech.querySelector('button') ?? fallback)?.focus()
+  }
   save()
 }
 

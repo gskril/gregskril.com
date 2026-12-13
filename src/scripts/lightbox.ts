@@ -60,27 +60,15 @@ export function createLightbox(
   const prevBtn = document.getElementById('closer-prev')!
   const nextBtn = document.getElementById('closer-next')!
   const closeBtn = document.getElementById('closer-close')!
+  const count = document.getElementById('closer-count')!
   const n = items.length
-  prevBtn.hidden = nextBtn.hidden = n < 2
+  count.hidden = prevBtn.hidden = nextBtn.hidden = n < 2
 
   let current = -1 // the photo on screen, or -1 when closed
   let lifted: HTMLElement | null = null // the thumbnail that's hidden while its photo is out
   let closing = false
-  let sliding = false
-
-  // the slide between photos runs on timers; closing cancels them so nothing is left hidden
-  const timers = new Set<ReturnType<typeof setTimeout>>()
-  const later = (fn: () => void, ms: number) => {
-    const id = setTimeout(() => {
-      timers.delete(id)
-      fn()
-    }, ms)
-    timers.add(id)
-  }
-  const cancelTimers = () => {
-    timers.forEach(clearTimeout)
-    timers.clear()
-  }
+  let slide: Animation | null = null
+  let pendingSteps = 0
 
   const wrap = (i: number) => (i + n) % n
   const setLifted = (el: HTMLElement | null) => {
@@ -116,10 +104,8 @@ export function createLightbox(
     return `translate(${dx}px, ${dy}px) rotate(${item.angle?.() || 0}deg) scale(${scale})`
   }
 
-  /** Put photo `i` in the lightbox (without animating) and return its box. */
-  function show(i: number) {
-    current = i
-    const item = items[i]
+  // Refitting the open print should never reload it or its neighbours.
+  function position(item: LightboxItem) {
     const t = fit(item)
     Object.assign(fig.style, {
       width: `${t.w}px`,
@@ -127,6 +113,13 @@ export function createLightbox(
       left: `${t.x}px`,
       top: `${t.y}px`,
     })
+    return t
+  }
+
+  function show(i: number) {
+    current = i
+    const item = items[i]
+    count.textContent = `${i + 1} / ${n}`
     img.alt = item.alt
     if (caption) caption.textContent = item.caption || ''
     img.src = item.preview?.() || item.src
@@ -138,8 +131,9 @@ export function createLightbox(
       full.src = item.src
     }
     // warm up the neighbours so going to them is instant
-    for (const j of [wrap(i + 1), wrap(i - 1)]) new Image().src = items[j].src
-    return t
+    if (n > 1) new Image().src = items[wrap(i + 1)].src
+    if (n > 2) new Image().src = items[wrap(i - 1)].src
+    return position(item)
   }
 
   /* ---------- open, flip through, close ---------- */
@@ -155,45 +149,67 @@ export function createLightbox(
     fig.getBoundingClientRect() // start from the thumbnail
     fig.style.transition = ''
     requestAnimationFrame(() => {
+      if (closing || current !== i) return
       box.classList.add('open')
       fig.style.transform = 'none'
     })
     trapFocus(closeBtn)
   }
 
-  /** Slide the photo out, swap in the next (dir 1) or previous (dir -1), and slide it in. */
-  function step(dir: number) {
-    if (current < 0 || closing || sliding || n < 2) return
-    const next = wrap(current + dir)
-    if (reduce.matches) {
+  /** Advance by a signed number of photos, using one slide for a burst of taps. */
+  function step(steps: number) {
+    if (current < 0 || closing || n < 2) return
+    // Count taps during either half of the slide. Combine bursts so holding
+    // an arrow never leaves a long queue of animations after keyup.
+    if (slide) {
+      pendingSteps = (pendingSteps + steps) % n
+      slide.playbackRate = 3
+      return
+    }
+    const next = wrap(current + steps)
+    if (reduce.matches || !fig.animate) {
       show(next)
       return
     }
-    sliding = true
-    fig.style.transition = 'transform .22s ease-in, opacity .22s ease-in'
-    fig.style.transform = `translateX(${-dir * 70}px) rotate(${-dir * 2}deg)`
-    fig.style.opacity = '0'
-    later(() => {
+    const direction = Math.sign(steps)
+    const center = { transform: 'none', opacity: 1 }
+    const edge = (side: number) => ({
+      transform: `translateX(${side * 70}px) rotate(${side * 2}deg)`,
+      opacity: 0,
+    })
+    slide = fig.animate([center, edge(-direction)], {
+      duration: 220,
+      easing: 'ease-in',
+      fill: 'forwards',
+    })
+    slide.onfinish = () => {
+      slide?.cancel()
       show(next)
-      fig.style.transition = 'none'
-      fig.style.transform = `translateX(${dir * 70}px) rotate(${dir * 2}deg)`
-      fig.getBoundingClientRect()
-      fig.style.transition =
-        'transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s ease-out'
-      fig.style.transform = 'none'
-      fig.style.opacity = '1'
-      later(() => {
-        sliding = false
-        fig.style.transition = ''
-      }, 330)
-    }, 200)
+      slide = fig.animate([edge(direction), center], {
+        duration: 320,
+        easing: 'cubic-bezier(.2,.8,.2,1)',
+      })
+      if (pendingSteps) slide.playbackRate = 3
+      slide.onfinish = () => {
+        slide = null
+        if (pendingSteps) {
+          const queued = pendingSteps
+          pendingSteps = 0
+          step(queued)
+        }
+      }
+    }
   }
 
   function close() {
     if (current < 0 || closing) return
     closing = true
-    cancelTimers()
-    sliding = false
+    pendingSteps = 0
+    if (slide) {
+      slide.onfinish = null
+      slide.cancel()
+      slide = null
+    }
     const item = items[current]
     // after browsing, it's the photo now on screen that flies back, to its own thumbnail
     if (lifted !== item.el) {
@@ -202,7 +218,6 @@ export function createLightbox(
     }
     box.classList.remove('open')
     fig.style.transition = ''
-    fig.style.opacity = '1'
     fig.style.transform = overThumbnail(item, fit(item))
     let finished = false
     const done = (e?: TransitionEvent) => {
@@ -286,15 +301,9 @@ export function createLightbox(
     { passive: false }
   )
 
-  // mobile browsers fire resize when the address bar slides, so only a real width change
-  // (which moves the thumbnails) closes it; otherwise the photo just refits
-  let lastWidth = window.innerWidth
+  // Keep the same photo open through rotation and mobile address bar changes.
   window.addEventListener('resize', () => {
-    const widthChanged = window.innerWidth !== lastWidth
-    lastWidth = window.innerWidth
-    if (current < 0 || closing) return
-    if (widthChanged) close()
-    else if (!sliding) show(current)
+    if (current >= 0 && !closing) position(items[current])
   })
 
   /* ---------- focus: the page behind is inert while it's open ---------- */

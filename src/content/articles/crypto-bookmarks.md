@@ -82,6 +82,4 @@ The websites I mentioned above are my most used, and/or favorite tools that I've
 
 The place I've learned the most about Web3 is undoubtedly Twitter. There's a little niche that people call crypto Twitter - once you're on it, you'll see people post about interesting topics all the time. But getting on to crypto Twitter in the first place is the hard part since you probably don't know who to follow.
 
-To get you started on crypto Twitter, I came up with a list of my favorite thought leaders in the space. You can find that list in my post, [How to Get More Involved in the Crypto and NFT Community](/blog/nft-community/).
-
-For an extended list of trusted people/websites in the space, I recommend scrolling through (and bookmarking with the rest of this list) [0x.supply](https://0x.supply/).
+For a list of trusted people/websites in the space, I recommend scrolling through (and bookmarking with the rest of this list) [0x.supply](https://0x.supply/).

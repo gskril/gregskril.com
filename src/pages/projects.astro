@@ -42,7 +42,9 @@ const fmt = (d: Date) =>
               <div>
                 <a class="pj-title" href={p.data.url} target="_blank" rel="noopener">
                   {p.data.title}
-                  <span aria-hidden="true"> &#8599;</span>
+                  <span class="pj-arrow" aria-hidden="true">
+                    &#8599;
+                  </span>
                 </a>
                 <div class="pj-desc">
                   <Content />

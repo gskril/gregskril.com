@@ -1,8 +1,8 @@
 /*
-  The pile of prints. The photos live in src/photos.js; the prints themselves are already in
-  the page (placed by the build with the same pile-layout.js), so this only brings them to
+  The pile of prints. The photos live in src/photos.ts; the prints themselves are already in
+  the page (placed by the build with the same pile-layout.ts), so this only brings them to
   life: the layout as the page resizes, and dragging. Clicking a print opens it in the shared
-  lightbox (lightbox.js); the bread stickers that ride along are in stickers.js.
+  lightbox (lightbox.ts); the bread stickers that ride along are in stickers.ts.
 */
 import { createLightbox } from './lightbox'
 import { createStickers, type Sticker } from './stickers'
@@ -52,7 +52,7 @@ type Item = Print | Sticker
   })
   if (!prints.length) return
 
-  /* the bread stickers (stickers.js) ride along, dragged like the prints */
+  /* the bread stickers (stickers.ts) ride along, dragged like the prints */
   const breads = createStickers(pile, (st) => place(st))
   const stickers = breads.stickers
 
@@ -158,14 +158,11 @@ type Item = Print | Sticker
       p.fx = x / cw
       p.fy = y / ch
       /* lean a little in the direction of travel, like a print sliding on a table */
-      tilt += (clamp(vx * 0.012, -7, 7) - tilt) * 0.18
+      tilt = reduce.matches ? 0 : tilt + (clamp(vx * 0.012, -7, 7) - tilt) * 0.18
       vx *= 0.86
-      place(p, reduce.matches ? 0 : tilt)
-      if (id !== null || Math.abs(tilt) > 0.05) raf = requestAnimationFrame(frame)
-      else {
-        tilt = 0
-        place(p)
-      }
+      place(p, tilt)
+      if (id !== null && !reduce.matches && (Math.abs(tilt) > 0.05 || Math.abs(vx) > 4))
+        raf = requestAnimationFrame(frame)
     }
     const kick = () => {
       if (!raf) raf = requestAnimationFrame(frame)
@@ -209,11 +206,17 @@ type Item = Print | Sticker
       if (e.pointerId !== id) return
       id = null
       if (dragging === p) dragging = null
-      p.el.classList.remove('dragging')
-      if (moved) {
-        p.r += (Math.random() - 0.5) * 3
-        kick()
+      if (!moved) return
+      // Commit the last pointer position before CSS takes over the landing.
+      if (raf) {
+        cancelAnimationFrame(raf)
+        vx = 0
+        frame()
       }
+      p.r += tilt * 0.2
+      tilt = 0
+      p.el.classList.remove('dragging')
+      place(p)
     }
     p.el.addEventListener('pointerup', end)
     p.el.addEventListener('pointercancel', end)

@@ -969,7 +969,9 @@ type LineWindow = Window & {
     target = goal(sy)
     const gap = target - drawn
     /* the pen takes its time over the portrait on the way in, and tops out further down */
-    const top = drawn < introLen ? 1300 : 3200
+    // A long scroll can leave the drawing several screens behind. Ease back to
+    // normal speed as the pen catches up, keeping the portrait's original pace.
+    const top = drawn < introLen ? 1300 : 3200 + clamp((gap - 900) * 0.8, 0, 3200)
     const want =
       gap >= 0 ? Math.min(top, gap / 0.2 + 30) : Math.max(-6000, gap / 0.12 - 30)
     vel += (want - vel) * (1 - Math.exp(-dt / 0.09))
