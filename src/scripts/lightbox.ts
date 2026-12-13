@@ -68,6 +68,7 @@ export function createLightbox(
   let lifted: HTMLElement | null = null // the thumbnail that's hidden while its photo is out
   let closing = false
   let slide: Animation | null = null
+  let pendingSteps = 0
 
   const wrap = (i: number) => (i + n) % n
   const setLifted = (el: HTMLElement | null) => {
@@ -155,20 +156,28 @@ export function createLightbox(
     trapFocus(closeBtn)
   }
 
-  /** Slide the photo out, swap in the next (dir 1) or previous (dir -1), and slide it in. */
-  function step(dir: number) {
-    if (current < 0 || closing || slide || n < 2) return
-    const next = wrap(current + dir)
+  /** Advance by a signed number of photos, using one slide for a burst of taps. */
+  function step(steps: number) {
+    if (current < 0 || closing || n < 2) return
+    // Count taps during either half of the slide. Combine bursts so holding
+    // an arrow never leaves a long queue of animations after keyup.
+    if (slide) {
+      pendingSteps = (pendingSteps + steps) % n
+      slide.playbackRate = 3
+      return
+    }
+    const next = wrap(current + steps)
     if (reduce.matches || !fig.animate) {
       show(next)
       return
     }
+    const direction = Math.sign(steps)
     const center = { transform: 'none', opacity: 1 }
     const edge = (side: number) => ({
       transform: `translateX(${side * 70}px) rotate(${side * 2}deg)`,
       opacity: 0,
     })
-    slide = fig.animate([center, edge(-dir)], {
+    slide = fig.animate([center, edge(-direction)], {
       duration: 220,
       easing: 'ease-in',
       fill: 'forwards',
@@ -176,12 +185,18 @@ export function createLightbox(
     slide.onfinish = () => {
       slide?.cancel()
       show(next)
-      slide = fig.animate([edge(dir), center], {
+      slide = fig.animate([edge(direction), center], {
         duration: 320,
         easing: 'cubic-bezier(.2,.8,.2,1)',
       })
+      if (pendingSteps) slide.playbackRate = 3
       slide.onfinish = () => {
         slide = null
+        if (pendingSteps) {
+          const queued = pendingSteps
+          pendingSteps = 0
+          step(queued)
+        }
       }
     }
   }
@@ -189,6 +204,7 @@ export function createLightbox(
   function close() {
     if (current < 0 || closing) return
     closing = true
+    pendingSteps = 0
     if (slide) {
       slide.onfinish = null
       slide.cancel()
