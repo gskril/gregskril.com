@@ -162,13 +162,15 @@ export function createStickers(
       }
     }
     const v = layers.join(', ')
-    const st2 = st.art.style
-    st2.maskImage = st2.webkitMaskImage = v
-    st2.maskComposite = layers.length ? 'intersect' : ''
-    st2.webkitMaskComposite = layers.length ? 'source-in' : ''
+    const { style } = st.art
+    // Older Safari uses the prefixed mask properties and compositing keywords.
+    style.setProperty('-webkit-mask-image', v)
+    style.setProperty('-webkit-mask-composite', layers.length ? 'source-in' : '')
+    style.maskImage = v
+    style.maskComposite = layers.length ? 'intersect' : ''
   }
 
-  function crumbs(st: Sticker, x: number, y: number) {
+  function crumbs(x: number, y: number) {
     if (reduce.matches) return
     const rect = pile.getBoundingClientRect()
     for (let i = 0; i < 6; i++) {
@@ -265,7 +267,7 @@ export function createStickers(
     paintBites(st)
     const last = st.bites.length >= BITES[st.name]
     crunch(last)
-    crumbs(st, e.clientX, e.clientY)
+    crumbs(e.clientX, e.clientY)
     if (!reduce.matches)
       st.art.animate(
         [

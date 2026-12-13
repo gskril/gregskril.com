@@ -1,4 +1,5 @@
 ---
+import { getEntry } from 'astro:content'
 import GoodBread from '../layouts/GoodBread.astro'
 import Lightbox from '../components/Lightbox.astro'
 import Eyes from '../components/Eyes.astro'
@@ -26,33 +27,24 @@ const firstLayout = pileLayout(PHOTOS, 2)
 const PRINT_SIZES = '(max-width: 565.98px) 48vw, (max-width: 934.98px) 32vw, 270px'
 
 // A few highlights; the rest of the side projects are the tally marks.
-const projects = [
-  {
-    name: 'Good Bread',
-    url: 'https://goodbread.nyc',
-    desc: 'My tiny bakery. You order bread, I bake it.',
-  },
-  {
-    name: 'ZKsync Governance',
-    url: 'https://alt.vote.zknation.io/',
-    desc: 'Delegate, vote on, and create proposals for ZKsync governance.',
-  },
-  {
-    name: 'Plain Safe',
-    url: 'https://plainsafe.gregskril.com/',
-    desc: 'A local-first, private interface for Safe multisigs.',
-  },
-  {
-    name: 'Telegram CLI',
-    url: 'https://github.com/gskril/telegram-cli',
-    desc: 'A small CLI that lets AI agents use a personal Telegram account.',
-  },
-  {
-    name: 'Ethereum MCP',
-    url: 'https://github.com/gskril/ethereum-mcp',
-    desc: 'Ethereum dev tools for AI agents, like ABI encoding.',
-  },
-]
+async function highlight(id: string, name?: string) {
+  const project = await getEntry('projects', id)
+  if (!project?.data.homepage)
+    throw new Error(`Missing homepage project or summary: ${id}`)
+  return {
+    name: name ?? project.data.title,
+    url: project.data.url,
+    desc: project.data.homepage,
+  }
+}
+const goodBread = await highlight('good-bread', 'Good Bread')
+const projects = await Promise.all([
+  goodBread,
+  highlight('zksync-governance'),
+  highlight('plainsafe'),
+  highlight('telegram-cli'),
+  highlight('eth-mcp'),
+])
 ---
 
 <GoodBread
@@ -131,7 +123,7 @@ const projects = [
           </p>
           <div class="btns">
             <a class="btn" href="/baking/">Bake log</a>
-            <a class="btn" href="https://goodbread.nyc" target="_blank" rel="noopener">
+            <a class="btn" href={goodBread.url} target="_blank" rel="noopener">
               Good Bread <span aria-hidden="true">&#8599;</span>
             </a>
           </div>

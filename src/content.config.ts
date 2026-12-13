@@ -9,6 +9,7 @@ const projects = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     url: z.url(),
+    homepage: z.string().optional(),
   }),
 })
 
