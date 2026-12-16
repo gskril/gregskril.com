@@ -13,6 +13,10 @@ interface State {
   owned: Record<string, number>
   tech: string[]
   miles: string[]
+  // when each milestone was reached (ms), and when this bakery opened.
+  // `start` is 0 for saves from before it was tracked.
+  mileAt: Record<string, number>
+  start: number
   t: number
 }
 
@@ -197,6 +201,10 @@ const MILES: Mile[] = [
   { id: 'm5', at: 1e6, name: 'Bread famous' },
   { id: 'm6', at: 1e7, name: 'Carb dynasty' },
   { id: 'm7', at: 1e8, name: 'Breadwinner' },
+  { id: 'm8', at: 1e9, name: 'Upper crust' },
+  { id: 'm9', at: 1e10, name: 'Rolling in dough' },
+  { id: 'm10', at: 1e11, name: "The world's breadbasket" },
+  { id: 'm11', at: 1e12, name: 'Best thing since sliced bread' },
   { id: 'c1', clicks: 500, name: 'Strong wrists' },
   { id: 'c2', clicks: 5000, name: 'Forearms of steel' },
 ]
@@ -213,7 +221,18 @@ function own(s: State, id: string) {
 }
 
 function fresh(): State {
-  return { loaves: 0, total: 0, clicks: 0, owned: {}, tech: [], miles: [], t: Date.now() }
+  const now = Date.now()
+  return {
+    loaves: 0,
+    total: 0,
+    clicks: 0,
+    owned: {},
+    tech: [],
+    miles: [],
+    mileAt: {},
+    start: now,
+    t: now,
+  }
 }
 
 const num = (v: unknown): number =>
@@ -240,6 +259,11 @@ function load(): State | null {
     s.miles = Array.isArray(d.miles)
       ? d.miles.filter((id: unknown) => MILES.some((m) => m.id === id))
       : []
+    for (const id of s.miles) {
+      const at = num(d.mileAt && d.mileAt[id])
+      if (at) s.mileAt[id] = at
+    }
+    s.start = num(d.start)
     s.t = num(d.t) || Date.now()
     return s
   } catch (e) {
@@ -478,11 +502,13 @@ function renderTech() {
   el.techBadge.classList.toggle('ready', affordable > 0)
 }
 
-function checkMiles() {
+// `when` lets time away date a milestone to the moment it was actually crossed
+function checkMiles(when: (m: Mile) => number = () => Date.now()) {
   for (const m of MILES) {
     if (state.miles.includes(m.id)) continue
     if ((m.at && state.total >= m.at) || (m.clicks && state.clicks >= m.clicks)) {
       state.miles.push(m.id)
+      state.mileAt[m.id] = when(m)
       say(
         `Milestone: ${m.name}! Your helpers now bake ${Math.round(MILE_BONUS * 100)}% more.`
       )
@@ -501,15 +527,21 @@ function renderMiles() {
   for (const m of MILES) {
     const li = document.createElement('li')
     const done = state.miles.includes(m.id)
+    const at = state.mileAt[m.id]
     li.className = done ? 'done' : ''
-    const goal = m.at
+    let goal = m.at
       ? `Bake ${fmt(m.at)} loaves`
       : `Press the bread ${fmt(m.clicks ?? 0)} times`
+    if (!done) goal += ' (not yet)'
+    // how long into the game it took; older saves only know the date
+    else if (at && state.start)
+      goal += ` · reached in ${duration((at - state.start) / 1000)}`
+    else if (at) goal += ` · reached ${new Date(at).toLocaleDateString()}`
     li.innerHTML =
       '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
     li.children[0].textContent = done ? '✓' : ''
     li.children[1].textContent = m.name
-    li.children[2].textContent = goal + (done ? '' : ' (not yet)')
+    li.children[2].textContent = goal
     el.miles.appendChild(li)
   }
 }
@@ -680,10 +712,15 @@ el.yes.addEventListener('click', () => {
 // what the bakery made while the page was closed
 ;(function away() {
   const sec = Math.min(Math.max((Date.now() - state.t) / 1000, 0), AWAY_CAP)
-  const gain = lps() * sec
+  const rate = lps()
+  const gain = rate * sec
   if (gain < 1) return
+  const before = state.total
   state.loaves += gain
   state.total += gain
+  checkMiles((m) =>
+    m.at ? state.t + (Math.max(m.at - before, 0) / rate) * 1000 : Date.now()
+  )
   // a quick reload isn't worth a message
   if (sec < 60) return
   el.awayText.textContent = `While you were away (${duration(sec)}), your bakery baked ${fmt(gain)} ${plural(gain, 'loaf', 'loaves')}.`
