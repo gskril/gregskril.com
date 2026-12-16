@@ -532,10 +532,8 @@ function renderMiles() {
     let goal = m.at
       ? `Bake ${fmt(m.at)} loaves`
       : `Press the bread ${fmt(m.clicks ?? 0)} times`
-    if (!done) goal += ' (not yet)'
     // how long into the game it took; older saves only know the date
-    else if (at && state.start)
-      goal += ` · reached in ${duration((at - state.start) / 1000)}`
+    if (at && state.start) goal += ` · reached in ${duration((at - state.start) / 1000)}`
     else if (at) goal += ` · reached ${new Date(at).toLocaleDateString()}`
     li.innerHTML =
       '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
