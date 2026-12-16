@@ -347,6 +347,22 @@ function duration(sec: number) {
   return `${Math.floor(sec)} sec`
 }
 
+// a ticking countdown, so it keeps seconds until the wait is long
+function countdown(sec: number) {
+  sec = Math.ceil(sec)
+  const y = Math.floor(sec / (365 * 86400))
+  if (y >= 1000) return 'more than 1,000 years'
+  if (y) return `${y}y ${Math.floor((sec % (365 * 86400)) / 86400)}d`
+  const d = Math.floor(sec / 86400)
+  const h = Math.floor((sec % 86400) / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  if (d) return `${d}d ${h}h`
+  if (h) return `${h}h ${m}m`
+  if (m) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 /* ---------- the page ---------- */
 
 // every id below is in the markup of src/pages/game.astro
@@ -518,29 +534,39 @@ function checkMiles(when: (m: Mile) => number = () => Date.now()) {
 }
 
 let milesKey: string | null = null
-function renderMiles() {
+let mileGoals: { m: Mile; goal: Element }[] = []
+function renderMiles(rate: number) {
   const key = state.miles.join()
-  if (key === milesKey) return
-  milesKey = key
-  el.milesBadge.textContent = `${state.miles.length}/${MILES.length}`
-  el.miles.textContent = ''
-  for (const m of MILES) {
-    const li = document.createElement('li')
-    const done = state.miles.includes(m.id)
+  if (key !== milesKey) {
+    milesKey = key
+    el.milesBadge.textContent = `${state.miles.length}/${MILES.length}`
+    el.miles.textContent = ''
+    mileGoals = []
+    for (const m of MILES) {
+      const li = document.createElement('li')
+      const done = state.miles.includes(m.id)
+      li.className = done ? 'done' : ''
+      li.innerHTML =
+        '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
+      li.children[0].textContent = done ? '✓' : ''
+      li.children[1].textContent = m.name
+      el.miles.appendChild(li)
+      mileGoals.push({ m, goal: li.children[2] })
+    }
+  }
+  // countdowns tick, so the goal lines update on every render
+  for (const { m, goal } of mileGoals) {
     const at = state.mileAt[m.id]
-    li.className = done ? 'done' : ''
-    let goal = m.at
+    let text = m.at
       ? `Bake ${fmt(m.at)} loaves`
       : `Press the bread ${fmt(m.clicks ?? 0)} times`
     // how long into the game it took; older saves only know the date
-    if (at && state.start) goal += ` · reached in ${duration((at - state.start) / 1000)}`
-    else if (at) goal += ` · reached ${new Date(at).toLocaleDateString()}`
-    li.innerHTML =
-      '<span class="gm-mile-mark" aria-hidden="true"></span><span class="gm-mile-name"></span><span class="gm-mile-goal"></span>'
-    li.children[0].textContent = done ? '✓' : ''
-    li.children[1].textContent = m.name
-    li.children[2].textContent = goal
-    el.miles.appendChild(li)
+    if (at && state.start) text += ` · reached in ${duration((at - state.start) / 1000)}`
+    else if (at) text += ` · reached ${new Date(at).toLocaleDateString()}`
+    // what's left, at the rate the helpers are baking right now
+    else if (m.at && rate > 0 && !state.miles.includes(m.id))
+      text += ` · ${countdown((m.at - state.total) / rate)} to go`
+    setText(goal, text)
   }
 }
 
@@ -590,7 +616,7 @@ function render() {
     )
   }
   renderTech()
-  renderMiles()
+  renderMiles(rate)
   renderBread()
   setText(
     el.stats,
