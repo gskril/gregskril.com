@@ -1447,34 +1447,6 @@ h2 {
   margin: 2.5em 0;
 }
 
-.post-end {
-  display: flex;
-  gap: 1.25rem;
-  align-items: flex-start;
-  margin-top: clamp(3.5rem, 7vw, 5rem);
-  padding: 1.5rem;
-  border: 1px solid var(--ink);
-  border-radius: 0.75rem;
-  background: var(--paper-2);
-}
-.post-end img {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  border: 2px solid var(--print-edge);
-  object-fit: cover;
-}
-.post-end-lead {
-  font-family: var(--pangram);
-  font-weight: 800;
-  font-size: 1.25rem;
-  margin-bottom: 0.2rem;
-}
-.post-end .btns {
-  margin-top: 1rem;
-}
-
 /* ---------- 404 ---------- */
 .nf {
   min-height: min(78vh, 46rem);
