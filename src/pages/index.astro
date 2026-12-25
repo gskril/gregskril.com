@@ -13,7 +13,7 @@ import { GREG, GREG_W, GREG_H } from '../portrait'
    pile's width, which is the viewport minus the gutters: 2 below ~566px, 3 below ~935px, then 4. */
 const pct = (v: number) => `${(v * 100).toFixed(3)}%`
 const pileCSS = COLUMN_QUERIES.map(([c, mq]) => {
-  const L = pileLayout(PHOTOS, c as number)
+  const L = pileLayout(PHOTOS, c)
   const rules = L.items
     .map(
       (q, i) =>

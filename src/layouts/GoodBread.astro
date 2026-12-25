@@ -3,29 +3,16 @@
   The site layout, in the Good Bread style (goodbread.nyc, designed by Erin).
 */
 import '../styles/gb.css'
+import type { ComponentProps } from 'astro/types'
 import BaseHead from '../components/BaseHead.astro'
 
-interface Props {
-  title: string
-  description: string
-  image?: string | string[]
-  imageAlt?: string
-  published?: Date
-}
-
-const { title, description, image, imageAlt, published } = Astro.props
+type Props = ComponentProps<typeof BaseHead>
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead
-      title={title}
-      description={description}
-      image={image}
-      imageAlt={imageAlt}
-      published={published}
-    />
+    <BaseHead {...Astro.props} />
     <meta name="color-scheme" content="light dark" />
     <link
       rel="preload"

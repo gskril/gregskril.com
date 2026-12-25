@@ -2,8 +2,8 @@
 interface Props {
   title: string
   description: string
-  /** share image path(s), from /og/*.png */
-  image?: string | string[]
+  /** share image path, from /og/*.png */
+  image?: string
   /** what the share image shows, for screen readers */
   imageAlt?: string
   /** for a blog post: marks the page as an article, with its date */
@@ -14,9 +14,7 @@ const { title, description, image, imageAlt, published } = Astro.props
 // Share images live at /og/*.png (rendered at build time by src/og.ts); paths resolve against the site URL.
 const defaultImage = '/og/home.png'
 const defaultAlt = 'A line drawing of Greg next to the words "Hi, I\'m Greg."'
-const images = (Array.isArray(image) ? image : [image || defaultImage]).map(
-  (img: string) => new URL(img, Astro.site).toString()
-)
+const imageURL = new URL(image || defaultImage, Astro.site)
 const alt = imageAlt || (image ? title : defaultAlt)
 
 // Cloudflare serves pages as directories (/baking -> /baking/), so canonicals use a trailing slash
@@ -43,16 +41,10 @@ const canonicalURL = new URL(canonicalPath, Astro.site)
 {!isNotFound && <meta property="og:url" content={canonicalURL} />}
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-{
-  images.map((img: string) => (
-    <>
-      <meta property="og:image" content={img} />
-      <meta property="og:image:width" content="1200" />
-      <meta property="og:image:height" content="630" />
-      <meta property="og:image:alt" content={alt} />
-    </>
-  ))
-}
+<meta property="og:image" content={imageURL} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
 
 {
   published ? (
