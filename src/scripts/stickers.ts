@@ -79,29 +79,25 @@ export function createStickers(
     const known = shapes[name]
     if (known !== undefined) return known
     shapes[name] = null
-    try {
-      const svg = ART[name].replace(/var\(--[\w-]+\)/g, '#000')
-      const vb = (svg.match(/viewBox="([\d.\s-]+)"/) || [])[1]
-      if (!vb) return null
-      const [, , vw, vh] = vb.split(/\s+/).map(Number)
-      const H = Math.round((SHAPE_W * vh) / vw)
-      const img = new Image()
-      img.onload = () => {
-        try {
-          const c = document.createElement('canvas')
-          c.width = SHAPE_W
-          c.height = H
-          const g = c.getContext('2d', { willReadFrequently: true })!
-          g.drawImage(img, 0, 0, SHAPE_W, H)
-          shapes[name] = { a: g.getImageData(0, 0, SHAPE_W, H).data, H }
-        } catch (e) {
-          /* no map: bites just land where you click */
-        }
+    const svg = ART[name].replace(/var\(--[\w-]+\)/g, '#000')
+    const vb = (svg.match(/viewBox="([\d.\s-]+)"/) || [])[1]
+    if (!vb) return null
+    const [, , vw, vh] = vb.split(/\s+/).map(Number)
+    const H = Math.round((SHAPE_W * vh) / vw)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas')
+        c.width = SHAPE_W
+        c.height = H
+        const g = c.getContext('2d', { willReadFrequently: true })!
+        g.drawImage(img, 0, 0, SHAPE_W, H)
+        shapes[name] = { a: g.getImageData(0, 0, SHAPE_W, H).data, H }
+      } catch (e) {
+        /* no map: bites just land where you click */
       }
-      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.includes('xmlns=') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}`
-    } catch (e) {
-      /* same */
     }
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
     return null
   }
   /* is there still bread at (x, y)? both are shares of the sticker's width */
@@ -285,8 +281,7 @@ export function createStickers(
     st.busy = true
     const other = stickers.find((o) => o !== st)
     const choices = BREADS.filter((n) => n !== st.name && n !== other?.name)
-    const pool = choices.length ? choices : BREADS.filter((n) => n !== st.name)
-    const next = pool[Math.floor(Math.random() * pool.length)]
+    const next = choices[Math.floor(Math.random() * choices.length)]
     const swap = () => {
       setBread(st, next)
       st.r = (Math.random() - 0.5) * 50
@@ -330,7 +325,6 @@ export function createStickers(
     }
   }
 
-  /** Size the stickers for a pile `w` wide and `h` tall, and (unless `keep`) put them back on its corners. */
   function fit(w: number, h: number, keep?: boolean) {
     const small = Math.min(64, w * 0.09),
       big = Math.min(110, w * 0.2)

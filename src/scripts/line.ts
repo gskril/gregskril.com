@@ -11,6 +11,7 @@
 */
 import { GREG, GREG_W } from '../portrait'
 import { SCRIBBLE } from '../scribble'
+import { clamp, rand } from './pile-layout'
 
 type Pt = [number, number]
 type Seg = [Pt, Pt, Pt, Pt]
@@ -28,8 +29,6 @@ type LineWindow = Window & {
   __lineShowAll?: () => void
 }
 ;(() => {
-  'use strict'
-
   const $ = <T extends Element = HTMLElement>(s: string, el: ParentNode = document) =>
     el.querySelector<T>(s)
   const win = window as LineWindow
@@ -45,12 +44,9 @@ type LineWindow = Window & {
 
   /* ---------- Erin's strokes, straight from the Good Bread source ---------- */
   const RAW: Record<string, string> = {
-    under2:
-      'M81.3929 4.85662C209.236 8.57393 337.38 1 465.321 1C496.044 1 526.647 2.14043 557.301 3.78533C569.123 4.41973 582.348 3.68178 594.016 5.82077C600.565 7.02126 580.645 6.78493 573.943 6.78493C535.427 6.78493 496.959 5.07087 458.46 5.07087C400.283 5.07087 342.639 8.75387 284.41 7.21344C231.199 5.80579 178.821 9.04271 125.731 10.6415C107.549 11.1891 89.4244 12.3356 71.2293 12.5699C63.4853 12.6695 40.4677 13.4245 48.1073 14.4982C81.114 19.1369 117.536 17.6974 150.759 18.7833C236.319 21.5797 321.777 22.2114 407.388 22.2114C481.095 22.2114 554.711 20.2831 628.445 20.2831C634.423 20.2831 655.259 19.2748 654.998 19.3189C626.668 24.0967 593.884 22.4043 565.304 23.0684C499.485 24.598 433.497 21.2407 367.751 23.4969C327.46 24.8796 287.432 27.8925 247.059 27.9963C205.261 28.1038 163.546 25.8301 121.793 24.5682C98.2648 23.8571 74.8678 23.107 51.4104 21.3544C38.2353 20.37 22.573 22.4702 9.86696 19.3189C7.80353 18.8072 -0.843286 18.3548 1.355 18.3548C9.55677 18.3548 41.2056 14.2142 44.8041 20.2831',
     under: SCRIBBLE,
     circle:
       'M420.067 24.9491C359.244 15.3189 295.637 11.4902 234.231 15.9641C172.204 20.4832 113.549 40.2749 55.2626 60.5967C46.4234 63.6785 -22.3035 83.4055 9.24205 101.285C20.3588 107.585 32.5795 111.957 44.8897 115.383C86.8879 127.072 151.018 136.917 193.032 141.681C252.509 148.423 311.513 149.531 371.197 147.086C429.359 144.704 488.139 144.068 546.148 139.197C558.413 138.167 626.846 136.529 610.869 107.494C600.319 88.3209 582.386 79.2995 562.511 70.3852C487.681 36.8218 404.021 21.8318 323.497 9.75498C286.029 4.13574 245.9 -0.711186 207.715 1.86575C201 2.31892 201.088 2.67033 196.538 3.9111',
-    hero: 'M-367 9.39998C-333.207 -0.447585 -290.743 -2.29972 -256.628 7.40599C-229.595 15.0971 -206.777 19.0548 -177.729 19.1886C-76.7695 19.6538 24.815 2.72465 125.63 13.8411C150.697 16.6053 175.31 21.5224 200.486 23.7204C225.184 25.8767 250.1 25.8731 274.905 25.6237C316.381 25.2068 357.553 22.6542 398.608 17.9197C444.73 12.6011 491.639 15.7221 538.048 15.9257C595.119 16.1762 652.251 19.0073 709.288 19.0073C742.165 19.0073 774.23 20.2141 807.202 21.5451C880.552 24.5062 953.466 20.0027 1026.74 21.2732C1063.76 21.915 1096.3 25.7627 1130.78 36.9532C1155.55 44.9929 1176.13 49.6646 1202.9 49.9141C1242.43 50.2824 1282.71 49.4212 1322.23 48.192C1366.64 46.811 1410.99 42.0288 1455.45 42.0288C1463.02 42.0288 1475.47 40.0471 1482 43.6602',
     div1: 'M1061.37 7.78781C947.082 11.5522 832.631 11.3895 718.296 12.6913C671.333 13.226 624.441 14.0509 577.534 16.6896C533.479 19.1679 489.473 23.8219 445.349 24.837C415.852 25.5155 386.282 23.8563 356.77 23.8563C263.614 23.8563 170.052 24.2007 76.9757 20.0843C50.8352 18.9282 24.4786 14.6061 0 4.8457',
     div2: 'M0 77.1685C67.5213 48.4987 138.687 30.944 211.644 22.9084C280.655 15.3074 349.533 15.6425 418.113 27.196C467.048 35.4397 514.639 55.7306 564.852 55.7306C608.623 55.7306 651.048 40.622 692.962 30.1529C729.22 21.0966 764.7 14.1574 802 11.3763C832.763 9.08256 863.945 8.26219 894.774 9.74994C924.022 11.1613 952.944 15.9723 982.078 18.6208C1073.14 26.8995 1165.04 30.4829 1256.41 33.997C1334.16 36.9873 1410.56 32.7665 1487.35 20.395C1504.12 17.6921 1520.55 15.1374 1537.47 13.7418C1548.68 12.817 1559.92 12.0103 1571.1 10.7849C1574.47 10.4154 1573.54 10.5871 1575.47 9.3064',
   }
@@ -114,20 +110,14 @@ type LineWindow = Window & {
     const l = len(a) || 1
     return [a[0] / l, a[1] / l]
   }
-  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-  const rand = (seed: number) => () => {
-    seed = (seed * 16807) % 2147483647
-    return (seed - 1) / 2147483646
-  }
 
-  /* Place one of Erin's strokes inside a box (optionally flipped, tilted, reversed or trimmed). */
+  /* Place one of Erin's strokes inside a box (optionally flipped, tilted or trimmed). */
   type FitOpts = {
     from?: number
     to?: number
     rot?: number
     flipX?: boolean
     flipY?: boolean
-    reverse?: boolean
   }
   function fit(name: string, box: Box, o: FitOpts = {}): Seg[] {
     const A = ASSET[name]
@@ -147,12 +137,11 @@ type LineWindow = Window & {
       return [cx + x * cos - y * sin, cy + x * sin + y * cos]
     }
     segs = segs.map((s) => s.map(map) as Seg)
-    if (o.reverse) segs = segs.reverse().map((s): Seg => [s[3], s[2], s[1], s[0]])
     return segs
   }
 
   /* Waypoints from A to B that wander the way one of Erin's long lines does. */
-  type AlongOpts = { n?: number; amp?: number; reverse?: boolean; flip?: boolean }
+  type AlongOpts = { n?: number; amp?: number }
   function along(name: string, A: Pt, B: Pt, o: AlongOpts = {}): Pt[] {
     const P = ASSET[name].pts
     const n = o.n || 9,
@@ -169,13 +158,10 @@ type LineWindow = Window & {
       dn: Pt = [-du[1], du[0]]
     const out: Pt[] = []
     for (let i = 1; i < n; i++) {
-      let q = P[Math.round((i / n) * (P.length - 1))]
-      if (o.reverse) q = P[Math.round((1 - i / n) * (P.length - 1))]
+      const q = P[Math.round((i / n) * (P.length - 1))]
       const rel = sub(q, a)
-      let t = (rel[0] * cu[0] + rel[1] * cu[1]) / cl
-      let s = (rel[0] * cn[0] + rel[1] * cn[1]) / cl
-      if (o.reverse) t = 1 - t
-      if (o.flip) s = -s
+      const t = (rel[0] * cu[0] + rel[1] * cu[1]) / cl
+      const s = (rel[0] * cn[0] + rel[1] * cn[1]) / cl
       out.push(add(add(A, mul(du, t * dl)), mul(dn, clamp(s * dl * amp, -90, 90))))
     }
     return out
@@ -191,12 +177,11 @@ type LineWindow = Window & {
       this.p = p
       this.t = unit(t)
       this.segs.push({ lift: p })
-      return this
     }
     go(pts: Pt[], endT?: Pt) {
       const P = [this.p, ...pts],
         n = P.length - 1
-      if (n < 1) return this
+      if (n < 1) return
       const h: number[] = []
       for (let i = 0; i < n; i++) h[i] = Math.max(len(sub(P[i + 1], P[i])), 0.01)
       const m: Pt[] = [this.t]
@@ -217,7 +202,6 @@ type LineWindow = Window & {
       }
       this.p = P[n]
       this.t = m[n]
-      return this
     }
     /* run into an exact stroke and draw it */
     stroke(segs: Seg[], via: Pt[] = []) {
@@ -226,18 +210,15 @@ type LineWindow = Window & {
       if (len(t0) < 0.01) t0 = sub(s0[2], s0[0])
       this.go([...via, s0[0]], t0)
       this.mark(segs)
-      return this
     }
     /* change the pen's weight (1 = the normal line) */
     weight(w: number) {
       this.segs.push({ w })
-      return this
     }
     /* lift the pen and draw a stroke somewhere else */
     lift(segs: Seg[]) {
       this.segs.push({ lift: segs[0][0] })
       this.mark(segs)
-      return this
     }
     mark(segs: Seg[]) {
       this.segs.push(...segs)
@@ -641,8 +622,7 @@ type LineWindow = Window & {
     pen.stroke(fit('circle', b2, { from: 2, to: 7, rot: 2.5 }))
 
     /* down to the links, around them, and a bow */
-    const hi = rect('#hi-title'),
-      me = $('#a-me') ? rect('#a-me') : hi
+    const me = rect('#a-me')
     const g4 = pile.b + (me.y - pile.b) * 0.5
     bow(pen, W, (_s, box) => {
       const A4: Pt = [Math.min(xr - 40, pen.p[0] + 20), g4 - 4],
@@ -724,8 +704,6 @@ type LineWindow = Window & {
       head = rect('.photos-head'),
       note = rect('.tally-note'),
       hi = rect('#hi-title')
-    side = 1
-    prevY = pen.p[1]
     pen.go([
       [pen.p[0] + 30, pen.p[1] - 6],
       [X(1, 4), note.y + 4],
@@ -739,7 +717,7 @@ type LineWindow = Window & {
       [X(side, 2), pile.b + 10],
     ])
     prevY = pen.p[1]
-    const me = $('#a-me') ? rect('#a-me') : hi
+    const me = rect('#a-me')
     cross((pile.b + me.y) / 2, 1)
 
     bow(pen, W, (_s, box) => [
@@ -859,7 +837,6 @@ type LineWindow = Window & {
       }
       run.b = S[S.length - 1]
     })
-    if (pen.intro === undefined || pen.intro >= pen.segs.length) introLen = 0
     total = S[S.length - 1]
     table = { X, Y, S, M }
 
