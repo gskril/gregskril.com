@@ -61,7 +61,8 @@ const photoSchema = z.object({
 const bakeSchema = z.object({
   id: z.string(),
   title: z.string().nullish(),
-  bake_date: z.string(),
+  // Earliest timed schedule entry (local wall-clock, no timezone), else created_at (UTC).
+  started_at: z.string(),
   notes: z.string().nullish(),
   created_at: z.string(),
   updated_at: z.string(),

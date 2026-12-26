@@ -73,7 +73,7 @@ const photos = await Promise.all(
 
     <main class="bk-bake">
       <h1 class="bk-title"><Underline>{title}</Underline></h1>
-      <p class="bk-when"><time datetime={data.bake_date}>{formatted}</time></p>
+      <p class="bk-when"><time datetime={data.startedAt}>{formatted}</time></p>
 
       <h2 class="bk-h2">Ingredients</h2>
       <ul class="bk-ings">
