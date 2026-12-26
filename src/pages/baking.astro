@@ -37,7 +37,7 @@ const fmt = (date: Date) =>
           bakes.map((bake) => (
             <li>
               <a href={`/baking/${bake.id}/`}>
-                <time datetime={bake.data.bake_date}>{fmt(bake.data.date)}</time>
+                <time datetime={bake.data.startedAt}>{fmt(bake.data.date)}</time>
                 <span>{bake.data.title || 'Bake'}</span>
               </a>
             </li>
