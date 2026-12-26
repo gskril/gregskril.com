@@ -236,18 +236,9 @@ export function createLightbox(
 
   /* ---------- input ---------- */
 
-  prevBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    step(-1)
-  })
-  nextBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    step(1)
-  })
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    close()
-  })
+  prevBtn.addEventListener('click', () => step(-1))
+  nextBtn.addEventListener('click', () => step(1))
+  closeBtn.addEventListener('click', () => close())
 
   window.addEventListener('keydown', (e) => {
     if (current < 0) return

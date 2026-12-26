@@ -14,7 +14,7 @@ export const rand = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647
   return (seed - 1) / 2147483646
 }
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
 /* Columns by viewport width. The build writes one CSS block per query and the script asks the
    same queries, so the two always pick the same count (measuring the pile instead would

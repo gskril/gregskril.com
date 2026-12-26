@@ -68,11 +68,7 @@ function audio(): AudioContext | null {
 
 /** Get the files ready ahead of time, without making any sound. */
 export function preloadCrunch() {
-  try {
-    fetchAll().catch(() => {})
-  } catch (e) {
-    /* no sound, no problem */
-  }
+  fetchAll()
 }
 
 /** Play one bite. `last` makes the final bite a touch louder and lower. */

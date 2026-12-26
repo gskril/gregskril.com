@@ -393,9 +393,7 @@ const el = {
   no: $('gm-no'),
 }
 const arts = Object.fromEntries(BREADS.map((b) => [b.id, $('gm-art-' + b.id)]))
-const motion = window.matchMedia
-  ? window.matchMedia('(prefers-reduced-motion: no-preference)')
-  : { matches: true }
+const motion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 
 let state = load() || fresh()
 
@@ -464,7 +462,6 @@ function buyTech(t: Tech) {
   // the bought button disappears; keep keyboard focus in the shop
   const focused = document.activeElement
   const wasFocused = focused instanceof HTMLElement && focused.dataset.id === t.id
-  techKey = null
   render()
   if (wasFocused) {
     const tab = el.shop.querySelector<HTMLButtonElement>('.gm-tab[data-tab="tech"]')
@@ -528,7 +525,6 @@ function checkMiles(when: (m: Mile) => number = () => Date.now()) {
       say(
         `Milestone: ${m.name}! Your helpers now bake ${Math.round(MILE_BONUS * 100)}% more.`
       )
-      milesKey = null
     }
   }
 }
@@ -722,7 +718,6 @@ el.no.addEventListener('click', () => showConfirm(false))
 el.yes.addEventListener('click', () => {
   state = fresh()
   forget()
-  techKey = milesKey = null
   breadId = ''
   el.away.hidden = true
   render()
@@ -771,5 +766,3 @@ document.addEventListener('visibilitychange', () => {
   else tick()
 })
 window.addEventListener('pagehide', save)
-
-document.documentElement.classList.add('gm-ready')

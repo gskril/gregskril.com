@@ -1,6 +1,5 @@
 /* Erin's googly eyes: they watch your cursor (or glance at taps), look around and blink. */
 ;(() => {
-  'use strict'
   const $ = (s: string) => document.querySelector<HTMLElement>(s)
 
   const eyes = $('#eyes'),
@@ -43,11 +42,9 @@
   }
   window.addEventListener('pointermove', track, { passive: true })
   window.addEventListener('pointerdown', track, { passive: true })
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting
-    }).observe(eyes)
-  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+  }).observe(eyes)
   reduce.addEventListener?.('change', () => look(0, 2))
   word.addEventListener('pointerenter', () => eyes.classList.add('surprised'))
   word.addEventListener('pointerleave', () => eyes.classList.remove('surprised'))

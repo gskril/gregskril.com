@@ -95,7 +95,6 @@
   --paper-2: var(--cream-2);
   --ink: var(--cobalt);
   --line: var(--cobalt);
-  --tip: var(--cobalt);
   --hover: var(--lavender);
   --hover-ink: var(--cobalt);
   --scrim: rgb(255 246 234 / 0.9);
@@ -109,7 +108,6 @@
     --paper-2: #21252f;
     --ink: var(--cream-2);
     --line: #a3b6ff;
-    --tip: #a3b6ff;
     --hover: var(--lavender);
     --hover-ink: #181b23;
     --scrim: rgb(24 27 35 / 0.92);
@@ -217,7 +215,7 @@ h2 {
   display: block;
   width: 100%;
   height: auto;
-  --ink: var(--tip);
+  --ink: var(--line);
   --paper-2: var(--paper);
 }
 
@@ -275,7 +273,13 @@ h2 {
     border-color 0.15s ease;
 }
 .btn:hover,
-.btn:focus-visible {
+.btn:focus-visible,
+.closer-nav:hover,
+.closer-nav:focus-visible,
+.closer-close:hover,
+.closer-close:focus-visible,
+.bk-back:hover,
+.bk-back:focus-visible {
   background: var(--hover);
   color: var(--hover-ink);
   border-color: var(--hover);
@@ -522,8 +526,6 @@ h2 {
   position: absolute;
   left: 0;
   top: 0;
-  margin: 0;
-  padding: 0;
   width: var(--w);
   aspect-ratio: var(--ar);
   border: 2px solid var(--print-edge);
@@ -545,8 +547,6 @@ h2 {
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
-  font: inherit;
-  color: inherit;
 }
 .print img {
   width: 100%;
@@ -660,7 +660,6 @@ h2 {
   cursor: zoom-out;
 }
 .closer-print img {
-  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -684,11 +683,6 @@ h2 {
 }
 .lightbox.open figcaption {
   opacity: 1;
-}
-.closer-print figcaption {
-  display: flex;
-  justify-content: center;
-  gap: 0.9rem;
 }
 .closer-nav {
   position: fixed;
@@ -717,12 +711,6 @@ h2 {
 }
 .lightbox.open .closer-nav {
   opacity: 1;
-}
-.closer-nav:hover,
-.closer-nav:focus-visible {
-  background: var(--hover);
-  color: var(--hover-ink);
-  border-color: var(--hover);
 }
 @media (hover: none), (pointer: coarse), (max-width: 699px) {
   .closer-nav {
@@ -766,12 +754,6 @@ h2 {
 .lightbox.open .closer-count,
 .lightbox.open .closer-close {
   opacity: 1;
-}
-.closer-close:hover,
-.closer-close:focus-visible {
-  background: var(--hover);
-  color: var(--hover-ink);
-  border-color: var(--hover);
 }
 
 /* read by screen readers, not shown */
@@ -959,12 +941,6 @@ h2 {
     color 0.15s ease,
     border-color 0.15s ease;
 }
-.bk-back:hover,
-.bk-back:focus-visible {
-  background: var(--hover);
-  color: var(--hover-ink);
-  border-color: var(--hover);
-}
 
 /* titles get Erin's underline swoosh, drawn in once */
 .bk-title {
@@ -991,7 +967,6 @@ h2 {
   stroke: var(--line);
   stroke-width: 2;
   stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
 }
 /* the swoosh path runs right to left, so start the dash a full length behind to draw it left to right */
 .bk-under > svg path {
@@ -1055,7 +1030,8 @@ h2 {
   line-height: 1.45;
   text-decoration: none;
 }
-.bk-log time {
+.bk-log time,
+.bk-time {
   font-family: var(--pangram);
   font-size: 0.9375rem;
   opacity: 0.8;
@@ -1079,7 +1055,6 @@ h2 {
 
 /* ---------- one bake: just the facts ---------- */
 .bk-bake {
-  max-width: 40rem;
   padding-top: clamp(2.5rem, 6vw, 4rem);
 }
 .bk-bake .bk-title {
@@ -1136,13 +1111,6 @@ h2 {
   align-items: baseline;
   padding: 0.2rem 0;
 }
-.bk-time {
-  font-family: var(--pangram);
-  font-size: 0.9375rem;
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .bk-act small {
   display: block;
   font-size: 0.9375rem;
@@ -1174,8 +1142,6 @@ h2 {
 }
 .bk-photo img {
   width: 100%;
-  height: auto;
-  display: block;
 }
 .bk-pager {
   display: flex;
@@ -1200,7 +1166,6 @@ h2 {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-width: 52rem;
 }
 .pj-list li {
   display: grid;
@@ -1247,9 +1212,6 @@ h2 {
   opacity: 0.85;
   max-width: 40rem;
 }
-.pj-desc p {
-  margin: 0;
-}
 .pj-desc a {
   text-underline-offset: 3px;
 }
@@ -1267,7 +1229,6 @@ h2 {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-width: 52rem;
 }
 .bl-list li {
   border-top: 1px solid var(--rule);
@@ -1323,7 +1284,6 @@ h2 {
 
 /* an article */
 .post {
-  max-width: 42rem;
   padding-top: clamp(2.5rem, 6vw, 4.5rem);
 }
 .post-title {
@@ -1422,12 +1382,8 @@ h2 {
   background: var(--line);
   border-radius: 2px;
 }
-.prose blockquote p {
-  margin: 0;
-}
 .prose img {
   width: 100%;
-  height: auto;
   margin: 0.5rem 0;
   border: 2px solid var(--print-edge);
   border-radius: 0.5rem;
@@ -1490,7 +1446,6 @@ h2 {
   stroke-width: 2.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 .portrait-still path {
   vector-effect: non-scaling-stroke;

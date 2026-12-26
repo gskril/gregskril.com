@@ -7,7 +7,7 @@
 import { createLightbox } from './lightbox'
 import { createStickers, type Sticker } from './stickers'
 import { PHOTOS, photoUrl, type Photo } from '../photos'
-import { pileLayout, columnsNow } from './pile-layout'
+import { clamp, columnsNow, pileLayout } from './pile-layout'
 
 interface Print {
   el: HTMLElement
@@ -27,12 +27,9 @@ interface Print {
 /* anything on the pile that can be dragged around */
 type Item = Print | Sticker
 ;(() => {
-  'use strict'
-
   const pile = document.getElementById('a-pile')
   if (!pile) return
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
   /* ---------- the prints, from the page ---------- */
   const prints = [...pile.querySelectorAll<HTMLElement>('.print')].map((el): Print => {
@@ -228,7 +225,7 @@ type Item = Print | Sticker
         moved = false
         return
       }
-      if (onTap) onTap(e)
+      onTap(e)
     })
   }
   prints.forEach((p) =>
